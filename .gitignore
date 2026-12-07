@@ -1,0 +1,10 @@
+# Installation-specific files: never in the repository.
+public/config.js
+public/token.js
+public/jeton.js
+.env
+
+# Deployment leftovers
+storage/
+*.bak*
+*.avant*

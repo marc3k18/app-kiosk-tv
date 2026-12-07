@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-07
+
+First public release.
+
+### Changed
+- Code, comments and documentation in English. On-screen text stays in French.
+- All installation-specific settings moved to `public/config.js` (ignored by Git), with a documented `public/config.example.js`.
+- Bottom tiles, chips, calendars, cameras, alert cards, lights and media player are now fully configurable; any entity left out is not shown.
+- The access token is read from `token.js` (`window.KIOSK_TOKEN`).
+- The page reloads itself when `version.js` changes (was `config.js`).
+- Alert card kinds renamed to `critical`, `maintenance` and `notice`.
+- Test addresses renamed to `#test=offline` and `#test=stale`.
+- The house number on the gable comes from the configuration (`houseNumber`).
+
+### Added
+- README, MIT licence, third-party notices, contributing and security guides.
+- Documentation for Home Assistant setup, deployment and development.
+- `scripts/test.sh` (static checks) and `scripts/check-live.sh` (post-deployment check).
+
+## [0.11.1] - 2026-12-06
+
+Private development versions (0.1.0 to 0.11.1), before the project was published:
+
+- Full-screen layout for 1920 x 1080 with overscan margin and burn-in protection.
+- Weather panel with animated icons, hourly and daily forecasts, and text-first compacting.
+- Agenda from several calendars, filled to the available height.
+- Live go2rtc cameras with person detection frame.
+- Alert cards and now-playing card.
+- Bottom tiles with sparklines and smart plug indicators.
+- Living scene shared with the wall tablet project: real lights, cars, moon, snow on the ground, seasons, Christmas lights on the fir trees.
+- "Home Assistant is not answering" banner and automatic reload.
+
+[1.0.0]: https://github.com/marc3k18/app-kiosk-tv/releases/tag/v1.0.0
