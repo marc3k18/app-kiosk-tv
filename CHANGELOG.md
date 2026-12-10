@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-10
+
+### Fixed
+- A camera stuck on a black picture now restarts by itself: a watchdog starts a fresh go2rtc player when the picture has not moved for 45 seconds.
+- The weather and agenda panels are measured again once the web fonts are loaded.
+
+### Changed
+- Changes from Home Assistant that arrive together are drawn together (at most every 250 ms) instead of redrawing the page for each one.
+- The weather and agenda panels are only measured when their content changes, which avoids forced layouts on every update.
+- No more request for `/favicon.ico`.
+
 ## [1.0.0] - 2026-12-07
 
 First public release.
@@ -34,4 +45,5 @@ Private development versions (0.1.0 to 0.11.1), before the project was published
 - Living scene shared with the wall tablet project: real lights, cars, moon, snow on the ground, seasons, Christmas lights on the fir trees.
 - "Home Assistant is not answering" banner and automatic reload.
 
+[1.0.1]: https://github.com/marc3k18/app-kiosk-tv/releases/tag/v1.0.1
 [1.0.0]: https://github.com/marc3k18/app-kiosk-tv/releases/tag/v1.0.0

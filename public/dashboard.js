@@ -31,8 +31,10 @@
   // Number formatted the French way (decimal comma), never "-0". null when there is no number.
   function fmt(x, decimals) { if (x === null || x === undefined || isNaN(x)) { return null; } var t = Number(x).toFixed(decimals); if (parseFloat(t) === 0) { t = t.replace('-', ''); } return t.replace('.', ','); }
   function unitOf(id) { var e = state(id); return (e && e.attributes && e.attributes.unit_of_measurement) || ''; }
-  // Writes HTML only when it changed, so animations are not restarted on every update.
-  function setHtml(id, html) { var e = el(id); if (e && e.getAttribute('data-h') !== html) { e.setAttribute('data-h', html); e.innerHTML = html; } }
+  // Writes HTML only when it changed, so animations are not restarted on every update. Returns true when it wrote.
+  function setHtml(id, html) { var e = el(id); if (e && e.getAttribute('data-h') !== html) { e.setAttribute('data-h', html); e.innerHTML = html; return true; } return false; }
+  // Set when the panel sizes must be measured again even if their content did not change (web fonts just loaded).
+  var remeasure = true;
   function shortTime(d) { return d.getHours() + ' h' + (d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : ''); }
   function wsToHttp(url) { return String(url).replace(/^ws/, 'http').replace(/\/api\/websocket$/, ''); }
 
@@ -99,24 +101,25 @@
     setHtml('feels-like', feels !== null ? 'Ressenti ' + feels + '°' : '');
     if (wind !== null && wind !== undefined) { lines.push('vent ' + fmt(wind, 0) + ' km/h' + (gust !== null ? ', rafales ' + gust : '')); }
     if (hum !== null) { lines.push('humidité ' + hum + ' %'); }
-    setHtml('now', '<span class="now-icon">' + (cond ? weatherIcon(cond, value(E.sun) === 'below_horizon') : '') + '</span><span class="now-temp">' + (temp === null ? '?' : temp) +
+    var changed = setHtml('now', '<span class="now-icon">' + (cond ? weatherIcon(cond, value(E.sun) === 'below_horizon') : '') + '</span><span class="now-temp">' + (temp === null ? '?' : temp) +
       '°</span><span class="now-lines">' + lines.map(escapeHtml).join('<br>') + '</span>');
     var text = value(E.weatherText);
-    setHtml('weather-text', escapeHtml(text === null ? 'Présentement indisponible' : text));
+    changed |= setHtml('weather-text', escapeHtml(text === null ? 'Présentement indisponible' : text));
     // Only the coming hours (current hour included): never a past hour if Home Assistant is late with the forecast.
     var now = haNow(), coming = hourlyForecast.filter(function (f) { return !now || new Date(f.datetime).getTime() > now.getTime() - 3600000; });
-    setHtml('hourly', coming.slice(0, 6).map(function (f) {
+    changed |= setHtml('hourly', coming.slice(0, 6).map(function (f) {
       var d = new Date(f.datetime);
       return '<div><span>' + d.getHours() + ' h</span><i>' + (GLYPHS[f.condition] || '') + '</i><b>' + fmt(f.temperature, 0) + '°</b></div>';
     }).join(''));
     var endOfToday = haToday(); if (endOfToday) { endOfToday.setHours(23, 59, 59, 0); }
-    setHtml('daily', dailyForecast.filter(function (f) { return endOfToday && new Date(f.datetime) > endOfToday; }).slice(0, 6).map(function (f) {
+    changed |= setHtml('daily', dailyForecast.filter(function (f) { return endOfToday && new Date(f.datetime) > endOfToday; }).slice(0, 6).map(function (f) {
       var d = new Date(f.datetime);
       return '<div><span>' + WEEKDAYS_SHORT[d.getDay()] + '</span><i>' + weatherIcon(f.condition, false) + '</i><b>' + fmt(f.temperature, 0) + '°</b> <small>' +
         (f.templow !== undefined && f.templow !== null ? fmt(f.templow, 0) + '°' : '') + '</small><em>' +
         (typeof f.precipitation_probability === 'number' ? f.precipitation_probability + ' %' : '') + '</em></div>';
     }).join(''));
-    compactWeather();
+    // Measuring forces a layout: only when something in the panel changed.
+    if (changed || remeasure) { compactWeather(); }
   }
   // Text first: if the forecast text overflows the panel, the forecasts shrink one step at a time, never the text.
   // Measured once the hours and days are in place.
@@ -171,13 +174,14 @@
         return '<div class="event"><span class="time">' + escapeHtml(x.time) + '</span><span class="bar" style="background:' + x.color + '"></span><span class="summary">' + escapeHtml(x.summary) + '</span></div>';
       }).join('');
     }
-    setHtml('agenda', html);
-    fitAgenda();
+    if (setHtml('agenda', html) || remeasure) { fitAgenda(); }
   }
   // Keep only what fits in the panel, without cutting a line, and never leave a day heading alone at the bottom.
   function fitAgenda() {
     var list = el('agenda'), panel = el('agenda-panel'), bottom;
     if (!list || !panel) { return; }
+    // Start again from the full list: lines removed by an earlier measure may fit now.
+    if (remeasure) { list.innerHTML = list.getAttribute('data-h') || ''; }
     bottom = panel.getBoundingClientRect().bottom - 12;
     while (list.lastElementChild && (list.lastElementChild.getBoundingClientRect().bottom > bottom || list.lastElementChild.className === 'agenda-day')) {
       list.removeChild(list.lastElementChild);
@@ -185,23 +189,42 @@
   }
 
   // ---------- Cameras: live video from go2rtc ----------
+  // The go2rtc player can stay stuck on a black picture (a WebRTC connection that never completes keeps it from
+  // reconnecting). A watchdog starts a fresh player when a camera's picture has not moved for 45 seconds.
+  var CAMERA_STALL = 45000, cameraWatch = [];
+  function startCamera(i) {
+    var tile = el('camera-' + i), old = tile.querySelector('video-stream'), video;
+    if (!window.customElements || !window.customElements.get('video-stream')) { return false; }
+    if (old) {
+      // background players never close themselves when removed: close the connections first.
+      try { old.ondisconnect(); } catch (e) { /* already closed */ }
+      tile.removeChild(old);
+    }
+    video = document.createElement('video-stream');
+    video.mode = 'mse,webrtc'; video.media = 'video'; video.background = true;
+    video.src = C.go2rtc + encodeURIComponent(cameras[i].stream);
+    tile.insertBefore(video, tile.firstChild);
+    cameraWatch[i] = { time: -1, since: Date.now() };
+    return true;
+  }
   function buildCameras() {
     var box = el('cameras');
     cameras.forEach(function (c, i) {
-      var tile = document.createElement('div'), video;
+      var tile = document.createElement('div');
       tile.className = 'camera'; tile.id = 'camera-' + i;
       tile.innerHTML = '<span class="label">' + escapeHtml(c.label) + '</span><span class="person-badge">● Personne</span>';
       box.appendChild(tile);
-      function attach() {
-        if (!window.customElements || !window.customElements.get('video-stream')) { return false; }
-        video = document.createElement('video-stream');
-        video.mode = 'mse,webrtc'; video.media = 'video'; video.background = true;
-        video.src = C.go2rtc + encodeURIComponent(c.stream);
-        tile.insertBefore(video, tile.firstChild);
-        return true;
-      }
-      if (!attach()) { window.addEventListener('go2rtc-ready', attach, { once: true }); }
     });
+    function startAll() { cameras.forEach(function (c, i) { startCamera(i); }); }
+    if (window.customElements && window.customElements.get('video-stream')) { startAll(); } else { window.addEventListener('go2rtc-ready', startAll, { once: true }); }
+    window.setInterval(function () {
+      cameras.forEach(function (c, i) {
+        var w = cameraWatch[i], player = el('camera-' + i).querySelector('video-stream'), v = player && player.video;
+        if (!w) { return; }
+        if (v && v.readyState >= 2 && v.currentTime !== w.time) { w.time = v.currentTime; w.since = Date.now(); return; }
+        if (Date.now() - w.since > CAMERA_STALL) { startCamera(i); }
+      });
+    }, 15000);
   }
   function renderPeople() { cameras.forEach(function (c, i) { el('camera-' + i).classList.toggle('person', value(c.personSensor) === 'on'); }); }
 
@@ -400,7 +423,14 @@
     var read = glucose && glucose.readingTime ? value(glucose.readingTime) : null;
     if (read && read !== lastReading) { if (lastReading !== null) { loadGlucose(); } lastReading = read; }
     try { renderClock(); renderWelcome(); renderWeather(); renderAgenda(); renderPeople(); renderAlerts(); renderTiles(); renderScene(); } catch (x) { if (window.console) { window.console.error(x); } }
+    remeasure = false;
   }
+  // Home Assistant can send several changes in a row (a power meter every second or two): they are drawn together,
+  // at most every quarter of a second, instead of redrawing the whole page for each one.
+  var renderTimer = 0;
+  function scheduleRender() { if (!renderTimer) { renderTimer = window.setTimeout(function () { renderTimer = 0; renderAll(); }, 250); } }
+  // Once the web fonts are in, text sizes change: measure the weather and agenda panels again.
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { remeasure = true; scheduleRender(); }); }
   var OFFLINE = 'Home Assistant ne répond pas. Nouvel essai aux 10 secondes.';
   var MESSAGES = { 'connexion': 'Branchement à Home Assistant...', 'jeton-manquant': 'Jeton manquant : token.js n\'est pas servi à cet écran.', 'erreur-jeton': 'Home Assistant refuse le jeton.',
     'erreur-connexion': 'Home Assistant ne répond pas, nouvel essai dans 10 secondes.', 'debranche': 'Home Assistant ne répond plus, nouvel essai dans 10 secondes.', 'erreur-adresse': 'Adresse de Home Assistant invalide.' };
@@ -462,7 +492,7 @@
   // The agenda and the charts are reloaded regularly; states arrive live.
   window.setInterval(function () { loadAgenda(); loadHistory(dailyCharts, 24); loadGlucose(); }, 5 * 60000);
   window.setInterval(function () { loadHistory(hourlyCharts, 1); }, 60000);
-  HA.demarrer({ entites: watched, surEtat: onConnection, surChangement: renderAll });
+  HA.demarrer({ entites: watched, surEtat: onConnection, surChangement: scheduleRender });
   // For screenshot checks: #test=offline shows the page as if Home Assistant stopped answering.
   if (/test=offline/.test(window.location.hash)) { window.setInterval(function () { onConnection('debranche'); }, 2000); }
 })();
