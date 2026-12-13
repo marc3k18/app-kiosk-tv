@@ -16,7 +16,7 @@ The page shows the weather, an agenda, live cameras, alerts, a few sensor tiles 
 - **Alerts**: one card per category, each fed by a Home Assistant sensor holding one line per problem. Nothing is shown when all is well.
 - **Now playing**: the current track and album art of a media player, only while it plays and only if there is room under the alerts.
 - **Tiles**: glucose (CGM) with trend and a 6 hour chart, temperature and humidity with a fan switch, live power draw, internet speed, fridge and freezer temperatures with their smart plug.
-- **Living scene**: a snowy house drawn in SVG, its windows following your lights, cars in the driveway, Christmas lights, and a sky with clouds, rain, snow, fog, lightning, stars, the moon's real phase, seasonal ground details and more.
+- **Living scene**: a snowy house drawn in SVG, its windows following your lights, a car in the driveway, Christmas lights, and a sky with clouds, rain, snow, fog, lightning, stars, the moon's real phase, seasonal ground details and more.
 - **Made for a TV**: drawn for 1920 x 1080 and scaled to any screen, with a safety margin for overscan, a few pixels of movement every minute against burn-in, and an automatic reload when a new version is published or when Home Assistant has been unreachable for 5 minutes.
 - **No build step, no dependencies**: plain HTML, CSS and JavaScript served as static files.
 

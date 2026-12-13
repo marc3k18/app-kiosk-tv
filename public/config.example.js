@@ -59,9 +59,7 @@ window.KIOSK_CONFIG = {
     // Christmas decorations on the house when this is on.
     christmasMode: 'input_boolean.christmas_mode',
     // While this is on, calendars marked `work: true` are hidden.
-    dayOff: 'input_boolean.day_off',
-    // Number of cars in the driveway (0, 1 or 2 are drawn), for example a Frigate object count.
-    carCount: 'sensor.driveway_car_count'
+    dayOff: 'input_boolean.day_off'
   },
 
   // Small chips under the welcome message, shown only when their value is not 0.

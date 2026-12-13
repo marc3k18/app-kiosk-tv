@@ -390,7 +390,8 @@
     if (!moment) { return; }
     if (key !== sceneKey) { sceneKey = key; Scene.ciel(moment, cond); window.Vivant.oublier(); }
     Scene.noel(window.Vivant.dehors().noel);
-    if (Scene.autos) { Scene.autos(parseInt(value(E.carCount), 10)); }
+    // One car is always parked in the driveway (no detection on the TV).
+    if (Scene.autos) { Scene.autos(1); }
     for (i = 0; i < lights.length; i++) {
       e = state(lights[i].entity); on = !!e && e.state === 'on';
       Scene.lumiere(i, on, on && e.attributes && typeof e.attributes.brightness === 'number' ? e.attributes.brightness / 255 : null, !!e && e.state === 'unavailable');

@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-12
+
+### Changed
+- One car is always drawn in the driveway. The car count sensor is no longer read (the `carCount` entity is gone from the config).
+
 ## [1.0.1] - 2026-12-10
 
 ### Fixed
