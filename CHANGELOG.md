@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-21
+
+### Changed
+- The alerts and now playing panel moved to the left, under the weather.
+- The agenda moved to the right, under the cameras. The cameras take the height they need, so any number of them can be listed, and the agenda shows what fits in the rest.
+- The agenda skips days with nothing planned, today included: it starts at the next day that has events.
+
 ## [1.0.2] - 2026-12-12
 
 ### Changed

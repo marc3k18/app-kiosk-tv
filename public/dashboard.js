@@ -165,15 +165,16 @@
       }
     }
     for (k = 0; k < AGENDA_DAYS; k++) {
-      if (k > 1 && !days[k].length) { continue; }
+      // Days with nothing planned are skipped, today included: the list starts at the next day that has events.
+      if (!days[k].length) { continue; }
       days[k].sort(function (a, b) { return a.sort - b.sort; });
       start = new Date(today); start.setDate(start.getDate() + k);
       html += '<div class="agenda-day">' + (k === 0 ? 'Aujourd\'hui' : (k === 1 ? 'Demain' : WEEKDAYS[start.getDay()] + ' ' + start.getDate() + ' ' + MONTHS[start.getMonth()])) + '</div>';
-      if (!days[k].length) { html += '<div class="event empty">Rien de prévu</div>'; }
       html += days[k].map(function (x) {
         return '<div class="event"><span class="time">' + escapeHtml(x.time) + '</span><span class="bar" style="background:' + x.color + '"></span><span class="summary">' + escapeHtml(x.summary) + '</span></div>';
       }).join('');
     }
+    if (!html) { html = '<div class="event empty">Rien de prévu</div>'; }
     if (setHtml('agenda', html) || remeasure) { fitAgenda(); }
   }
   // Keep only what fits in the panel, without cutting a line, and never leave a day heading alone at the bottom.
