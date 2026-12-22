@@ -112,7 +112,7 @@ body[data-avis="gris"] { --avis-bande: rgba(120, 128, 148, .25); --avis-texte: #
 .camera video::-webkit-media-controls { display: none !important; }
 .camera .label, .camera .person-badge { position: absolute; bottom: 0; padding: 6px 12px; font-size: 18px; font-weight: 500; z-index: 2; }
 .camera .label { left: 0; right: 0; background: rgba(15, 35, 41, .72); color: #D9E7E9; }
-.camera .person-badge { right: 0; color: #F0A23B; font-weight: 600; display: none; }
+.camera .person-badge { right: 0; border-top-left-radius: 14px; background: rgba(15, 35, 41, .72); color: #F0A23B; font-weight: 600; display: none; }
 .camera.person { box-shadow: 0 0 0 4px #F0A23B; }
 .camera.person .person-badge { display: block; }
 

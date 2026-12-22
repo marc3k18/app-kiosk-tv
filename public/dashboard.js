@@ -213,7 +213,7 @@
     cameras.forEach(function (c, i) {
       var tile = document.createElement('div');
       tile.className = 'camera'; tile.id = 'camera-' + i;
-      tile.innerHTML = '<span class="label">' + escapeHtml(c.label) + '</span><span class="person-badge">● Personne</span>';
+      tile.innerHTML = (c.label ? '<span class="label">' + escapeHtml(c.label) + '</span>' : '') + '<span class="person-badge">● Personne</span>';
       box.appendChild(tile);
     });
     function startAll() { cameras.forEach(function (c, i) { startCamera(i); }); }

@@ -78,7 +78,7 @@ window.KIOSK_CONFIG = {
     { entity: 'calendar.garbage', color: '#b07a4a' }
   ],
 
-  // Live cameras (go2rtc stream names). personSensor draws an orange frame while someone is seen.
+  // Live cameras (go2rtc stream names). label is optional: without it, no name is written over the picture. personSensor draws an orange frame while someone is seen.
   cameras: [
     { label: 'Entrée', stream: 'driveway', personSensor: 'binary_sensor.driveway_person_occupancy' },
     { label: 'Sonnette', stream: 'doorbell', personSensor: 'binary_sensor.doorbell_person_occupancy' }
