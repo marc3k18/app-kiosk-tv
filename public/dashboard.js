@@ -351,19 +351,37 @@
     });
   }
   var TRENDS = { 'rising quickly': '⇈', 'rising': '↑', 'rising slightly': '↗', 'steady': '→', 'falling slightly': '↘', 'falling': '↓', 'falling quickly': '⇊' };
+  // The tablet's glucose curve: the line takes its colour from the value (red below 3, green in range, yellow towards 15,
+  // red at 20 and above), over the target band. 2 to 10 takes 55 % of the height, 10 to 22 the rest, so lows stand out.
+  function glucoseChart(t) {
+    var W = 180, H = 30, hours = 6, from = Date.now() - hours * 3600000, th = t.thresholds || {}, low = number(th.low), high = number(th.high), d = '', up = true, n = 0;
+    function y(v) { var c = Math.max(2, Math.min(22, v)), r = c <= 10 ? (c - 2) / 8 * 0.55 : 0.55 + (c - 10) / 12 * 0.45; return H - 2 - r * (H - 4); }
+    function stop(v, color) { return '<stop offset="' + ((y(v) - y(22)) / (y(2) - y(22))).toFixed(3) + '" stop-color="' + color + '"/>'; }
+    glucosePoints.forEach(function (p) {
+      if (p.t < from) { return; }
+      if (p.v === null) { up = true; return; }
+      d += (up ? 'M' : 'L') + ((p.t - from) / (hours * 3600000) * W).toFixed(1) + ' ' + y(p.v).toFixed(1); up = false; n++;
+    });
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + (n < 2 ? '' :
+      '<defs><linearGradient id="glucose-colors" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="' + y(22) + '" y2="' + y(2) + '">' +
+      stop(20, '#FF4D4D') + stop(15, '#E8BC2A') + stop(8.5, '#27C05A') + stop(4.4, '#27C05A') + stop(3, '#FF4D4D') + '</linearGradient></defs>' +
+      (low === null || high === null ? '' : '<rect x="0" y="' + y(high).toFixed(1) + '" width="' + W + '" height="' + (y(low) - y(high)).toFixed(1) + '" fill="#fff" fill-opacity=".08"/>') +
+      '<path d="' + d + '" fill="none" stroke="url(#glucose-colors)" stroke-width="3" stroke-linejoin="round"/>') + '</svg>';
+  }
   function glucoseTile(t) {
     var g = number(t.value), level = String(value(t.level) || '').toLowerCase();
     // The colour comes from the level computed in Home Assistant: very low, low, in range, high, very high (French or English states).
-    var style = g === null ? 'stale' : (/(tr[eè]s|very)/.test(level) ? 'critical' : (/(bas|haut|low|high)/.test(level) ? 'warning' : (/^(cible|in_range|normal)$/.test(level) ? 'ok' : '')));
+    // Same colours as the tablet: neutral in range, amber when low or high, red when very low or very high.
+    var style = 'glucose ' + (g === null ? 'stale' : (/(tr[eè]s|very)/.test(level) ? 'urgent' : (/(bas|haut|low|high)/.test(level) ? 'attention' : '')));
     var trend = TRENDS[String(value(t.trend) || '').toLowerCase().replace(/_/g, ' ')] || '';
     // A reading older than 15 minutes is not live anymore: dashed frame, no colour, no arrow, and its age. Test: #test=stale
     var read = value(t.readingTime), age;
     read = read ? new Date(read).getTime() : NaN; age = isNaN(read) ? null : Math.round((Date.now() - read) / 60000);
     if (/test=stale/.test(window.location.hash)) { age = 47; }
     var stale = g !== null && age !== null && age > GLUCOSE_STALE_MINUTES;
-    if (stale) { style = 'stale'; trend = ''; }
+    if (stale) { style = 'glucose stale'; trend = ''; }
     return tileHtml(t.label, g === null ? NO_DATA : fmt(g, 1) + (trend ? ' ' + trend : ''), stale ? 'il y a ' + (age < 90 ? age + ' min' : Math.round(age / 60) + ' h') : '', style,
-      chartHtml(glucosePoints.filter(function (q) { return q.v !== null; }), '#F7F3E8', 1, ''));
+      glucoseChart(t));
   }
   function climateTile(t) {
     var h = number(t.humidity);

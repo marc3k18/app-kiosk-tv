@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.3.2] - 2026-12-21
+
+### Changed
+- Glucose tile: same colours as the tablet. The tile is neutral in range, amber when low or high, red when very low or very high, and the line takes its colour from the value, over the target band.
+
 ## [1.3.1] - 2026-12-21
 
 ### Added
