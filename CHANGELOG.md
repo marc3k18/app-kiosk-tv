@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.3.5] - 2026-12-21
+
+### Changed
+- Smooth cameras cost less: drawn together, at most 15 times a second.
+
 ## [1.3.4] - 2026-12-21
 
 ### Changed

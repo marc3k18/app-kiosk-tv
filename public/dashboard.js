@@ -209,8 +209,20 @@
   // reconnecting). A watchdog starts a fresh player when a camera's picture has not moved for 45 seconds.
   var CAMERA_STALL = 45000, cameraWatch = [];
   // A 1920 pixel wide picture shown 470 pixels wide by the browser's compositor skips pixels: fine lines turn jagged.
-  // Each new frame is drawn on a canvas of the exact size on screen instead, with high quality scaling.
+  // Each new frame is drawn on a canvas of the exact size on screen instead, with smooth scaling.
   // The video stays visible until the first frame is drawn, and for good on a browser without requestVideoFrameCallback.
+  // All cameras are drawn together, at most 15 times a second: one page update for the three instead of one each.
+  var CAMERA_DRAW_MS = 66, cameraDraws = [], cameraTimer = null;
+  function queueCameraDraw(draw) {
+    cameraDraws.push(draw);
+    if (cameraTimer) { return; }
+    cameraTimer = setTimeout(function () {
+      requestAnimationFrame(function () {
+        var list = cameraDraws; cameraDraws = []; cameraTimer = null;
+        list.forEach(function (d) { d(); });
+      });
+    }, CAMERA_DRAW_MS - 16);
+  }
   function smoothCamera(tile, player) {
     var v = player.video, canvas = tile.querySelector('canvas'), ctx;
     tile.classList.remove('smooth');
@@ -222,15 +234,15 @@
       var box = tile.getBoundingClientRect(), W = Math.round(box.width), H = Math.round(box.height), w = v.videoWidth, h = v.videoHeight, k;
       if (w && h && W && H) {
         if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
         // Same framing as object-fit: cover.
         k = Math.max(W / w, H / h);
         ctx.drawImage(v, (w - W / k) / 2, (h - H / k) / 2, W / k, H / k, 0, 0, W, H);
         tile.classList.add('smooth');
       }
-      v.requestVideoFrameCallback(draw);
+      v.requestVideoFrameCallback(function () { queueCameraDraw(draw); });
     }
-    v.requestVideoFrameCallback(draw);
+    v.requestVideoFrameCallback(function () { queueCameraDraw(draw); });
   }
   function startCamera(i) {
     var tile = el('camera-' + i), old = tile.querySelector('video-stream'), video;
