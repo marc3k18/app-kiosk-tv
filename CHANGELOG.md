@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.3.3] - 2026-12-21
+
+### Changed
+- Every tile chart covers the last 12 hours. Power and network use Home Assistant's 5 minute averages instead of every reading.
+
 ## [1.3.2] - 2026-12-21
 
 ### Changed

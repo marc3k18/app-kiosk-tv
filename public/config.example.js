@@ -98,8 +98,8 @@ window.KIOSK_CONFIG = {
   // Tiles along the bottom, in this order (4 per row).
   //   glucose:     a CGM reading with a 6 hour chart. Thresholds are input_number helpers.
   //   climate:     temperature and humidity on one line, with an optional fan switch.
-  //   power:       live power draw with a 1 hour chart.
-  //   network:     download and upload with a 1 hour chart.
+  //   power:       live power draw with a 12 hour chart (needs long-term statistics: a state_class on the sensor).
+  //   network:     download and upload with a 12 hour chart (same requirement as power).
   //   temperature: a temperature with a 24 hour chart. plug: a switch drawn as a green (on) or red (off) dot.
   tiles: [
     { type: 'glucose', label: 'Glycémie', value: 'sensor.cgm_glucose_value', trend: 'sensor.cgm_glucose_trend',

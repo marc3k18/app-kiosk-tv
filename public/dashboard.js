@@ -291,13 +291,33 @@
     var d = points.map(function (p, i) { return (i ? 'L' : 'M') + ((p.t - t0) / Math.max(1, t1 - t0) * W).toFixed(1) + ' ' + (H - (p.v - min) / span * (H - 4) - 2).toFixed(1); }).join(' ');
     return '<path d="' + d + ' L' + W + ' ' + H + ' L0 ' + H + 'Z" fill="' + color + '" opacity=".15"/><path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="3"/>';
   }
-  function loadHistory(ids, hours) {
+  // Every chart covers the same 12 hours.
+  var CHART_HOURS = 12;
+  function chartStart() { return Date.now() - CHART_HOURS * 3600000; }
+  // Slow values (temperature, humidity): every change recorded by Home Assistant.
+  function loadHistory(ids) {
     ids = ids.filter(Boolean);
     if (!ids.length) { return; }
-    HA.demander({ type: 'history/history_during_period', start_time: new Date(Date.now() - hours * 3600000).toISOString(), entity_ids: ids,
+    var from = chartStart();
+    HA.demander({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), entity_ids: ids,
       minimal_response: true, no_attributes: true, significant_changes_only: false }, function (r) {
       ids.forEach(function (id) {
-        history[id] = ((r && r[id]) || []).map(function (p) { return { t: (p.lu || 0) * 1000, v: parseFloat(p.s) }; }).filter(function (p) { return !isNaN(p.v) && p.t; });
+        // The first state may be older than the period: it starts the line. The last state still holds: the line runs until now.
+        var all = ((r && r[id]) || []).filter(function (p) { return p.lu; }).map(function (p) { return { t: Math.max(from, p.lu * 1000), v: parseFloat(p.s) }; });
+        var last = all[all.length - 1], points = all.filter(function (p) { return !isNaN(p.v); });
+        if (last && !isNaN(last.v)) { points.push({ t: Date.now(), v: last.v }); }
+        history[id] = points;
+      });
+      renderTiles();
+    });
+  }
+  // Values that change every second or two (power, network): Home Assistant's own 5 minute averages, not thousands of readings.
+  function loadAverages(ids) {
+    ids = ids.filter(Boolean);
+    if (!ids.length) { return; }
+    HA.demander({ type: 'recorder/statistics_during_period', start_time: new Date(chartStart()).toISOString(), period: '5minute', statistic_ids: ids, types: ['mean'] }, function (r) {
+      ids.forEach(function (id) {
+        history[id] = ((r && r[id]) || []).filter(function (p) { return typeof p.mean === 'number'; }).map(function (p) { return { t: p.end, v: p.mean }; });
       });
       renderTiles();
     });
@@ -320,14 +340,14 @@
   }
   function degrees(id, decimals) { var x = fmt(number(id), decimals); return x === null ? null : x + '°'; }
 
-  // Glucose tile: the readings of the last 6 hours, one per sensor reading (reading time), with a gap where more than
+  // Glucose tile: the readings of the last 12 hours, one per sensor reading (reading time), with a gap where more than
   // 15 minutes are missing. Nothing is interpolated.
   var GLUCOSE_STALE_MINUTES = 15, GLUCOSE_GAP = 15 * 60000, glucosePoints = [], lastReading = null;
   var glucose = tiles.filter(function (t) { return t.type === 'glucose'; })[0] || null;
   function loadGlucose() {
     if (!glucose) { return; }
     var id = glucose.value, readId = glucose.readingTime, ids = [id].concat(readId ? [readId] : []);
-    HA.demander({ type: 'history/history_during_period', start_time: new Date(Date.now() - 6 * 3600000).toISOString(), entity_ids: ids,
+    HA.demander({ type: 'history/history_during_period', start_time: new Date(chartStart()).toISOString(), entity_ids: ids,
       minimal_response: true, no_attributes: true, significant_changes_only: false }, function (r) {
       var vals = (r && r[id]) || [], reads = (readId && r && r[readId]) || [], pts = [], seen = {}, i, k = 0, t, x;
       if (reads.length > 1 && vals.length) {
@@ -354,13 +374,13 @@
   // The tablet's glucose curve: the line takes its colour from the value (red below 3, green in range, yellow towards 15,
   // red at 20 and above), over the target band. 2 to 10 takes 55 % of the height, 10 to 22 the rest, so lows stand out.
   function glucoseChart(t) {
-    var W = 180, H = 30, hours = 6, from = Date.now() - hours * 3600000, th = t.thresholds || {}, low = number(th.low), high = number(th.high), d = '', up = true, n = 0;
+    var W = 180, H = 30, from = chartStart(), th = t.thresholds || {}, low = number(th.low), high = number(th.high), d = '', up = true, n = 0;
     function y(v) { var c = Math.max(2, Math.min(22, v)), r = c <= 10 ? (c - 2) / 8 * 0.55 : 0.55 + (c - 10) / 12 * 0.45; return H - 2 - r * (H - 4); }
     function stop(v, color) { return '<stop offset="' + ((y(v) - y(22)) / (y(2) - y(22))).toFixed(3) + '" stop-color="' + color + '"/>'; }
     glucosePoints.forEach(function (p) {
       if (p.t < from) { return; }
       if (p.v === null) { up = true; return; }
-      d += (up ? 'M' : 'L') + ((p.t - from) / (hours * 3600000) * W).toFixed(1) + ' ' + y(p.v).toFixed(1); up = false; n++;
+      d += (up ? 'M' : 'L') + ((p.t - from) / (CHART_HOURS * 3600000) * W).toFixed(1) + ' ' + y(p.v).toFixed(1); up = false; n++;
     });
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + (n < 2 ? '' :
       '<defs><linearGradient id="glucose-colors" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="' + y(22) + '" y2="' + y(2) + '">' +
@@ -385,11 +405,11 @@
   }
   function climateTile(t) {
     var h = number(t.humidity);
-    // The last 24 hours: temperature in red, humidity in blue, each line on its own scale.
+    // Temperature in red, humidity in blue, each line on its own scale.
     return tileHtml(t.label, (degrees(t.temperature, 1) || NO_DATA) + (h !== null ? ' <small>' + fmt(h, 0) + ' %</small>' : ''), '', '',
       '<svg viewBox="0 0 180 30" preserveAspectRatio="none">' + sparkline(history[t.humidity], 180, 30, '#5ba8ff') + sparkline(history[t.temperature], 180, 30, '#ff5a4e') + '</svg>', null, t.fan);
   }
-  // Live power draw, with the last hour as a line.
+  // Live power draw; the line ends on the current value.
   function powerTile(t) {
     var p = number(t.entity), live = (history[t.entity] || []).concat(p === null ? [] : [{ t: Date.now(), v: p }]);
     return tileHtml(t.label, p === null ? NO_DATA : fmt(p, 0) + ' W', '', '', chartHtml(live, '#ff5a4e', 0, ' W'), t.plug);
@@ -409,13 +429,13 @@
   function renderTiles() {
     setHtml('tiles', tiles.map(function (t) { return TILE_TYPES[t.type] ? TILE_TYPES[t.type](t) : ''; }).join(''));
   }
-  // Entities charted over 1 hour (live values) and over 24 hours (slow ones).
-  var hourlyCharts = [], dailyCharts = [];
+  // Entities charted from 5 minute averages (live values) and from every recorded change (slow ones).
+  var averagedCharts = [], recordedCharts = [];
   tiles.forEach(function (t) {
-    if (t.type === 'power') { hourlyCharts.push(t.entity); }
-    if (t.type === 'network') { hourlyCharts.push(t.download, t.upload); }
-    if (t.type === 'temperature') { dailyCharts.push(t.entity); }
-    if (t.type === 'climate') { dailyCharts.push(t.temperature, t.humidity); }
+    if (t.type === 'power') { averagedCharts.push(t.entity); }
+    if (t.type === 'network') { averagedCharts.push(t.download, t.upload); }
+    if (t.type === 'temperature') { recordedCharts.push(t.entity); }
+    if (t.type === 'climate') { recordedCharts.push(t.temperature, t.humidity); }
   });
 
   // ---------- The house and the living sky: scene.js and vivant.js, wired as on the tablet ----------
@@ -487,7 +507,7 @@
     if (status !== 'ok') { return; }
     HA.abonner({ type: 'weather/subscribe_forecast', entity_id: E.weather, forecast_type: 'hourly' }, function (ev) { hourlyForecast = ev.forecast || []; renderWeather(); });
     HA.abonner({ type: 'weather/subscribe_forecast', entity_id: E.weather, forecast_type: 'daily' }, function (ev) { dailyForecast = ev.forecast || []; renderWeather(); });
-    loadAgenda(); loadHistory(hourlyCharts, 1); loadHistory(dailyCharts, 24); loadGlucose();
+    loadAgenda(); loadAverages(averagedCharts); loadHistory(recordedCharts); loadGlucose();
   }
 
   // Automatic reload, every minute: when a new version is published (version.js changed), when Home Assistant has been
@@ -528,8 +548,7 @@
   (function () { var g = el('scene').querySelector('#lune-g'); if (g) { g.setAttribute('transform', 'translate(98 264)'); } })();
   buildCameras();
   // The agenda and the charts are reloaded regularly; states arrive live.
-  window.setInterval(function () { loadAgenda(); loadHistory(dailyCharts, 24); loadGlucose(); }, 5 * 60000);
-  window.setInterval(function () { loadHistory(hourlyCharts, 1); }, 60000);
+  window.setInterval(function () { loadAgenda(); loadAverages(averagedCharts); loadHistory(recordedCharts); loadGlucose(); }, 5 * 60000);
   HA.demarrer({ entites: watched, surEtat: onConnection, surChangement: scheduleRender });
   // For screenshot checks: #test=offline shows the page as if Home Assistant stopped answering.
   if (/test=offline/.test(window.location.hash)) { window.setInterval(function () { onConnection('debranche'); }, 2000); }
