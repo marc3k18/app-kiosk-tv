@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-21
+
+### Changed
+- Compact agenda: no title, one line per event, the day on the left and the time on the right. Whole-day events have no time.
+- The same event listed twice in a day (same time and colour) is shown once.
+
 ## [1.1.3] - 2026-12-21
 
 ### Changed

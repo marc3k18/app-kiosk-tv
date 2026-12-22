@@ -10,6 +10,7 @@
   // On-screen text is in French.
   var WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   var WEEKDAYS_SHORT = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+  var WEEKDAYS_ABBR = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   var CONDITIONS = {
     'clear-night': 'Ciel dégagé', 'sunny': 'Ensoleillé', 'partlycloudy': 'Partiellement nuageux', 'cloudy': 'Nuageux',
@@ -138,6 +139,18 @@
       if (r) { agendaEvents = r; renderAgenda(); }
     });
   }
+  // The same event listed twice in a day (two holiday calendars, or "Boxing Day (Government Holiday)" and
+  // "Boxing Day (Regional Holiday)") takes one line. Only for the same time and colour; the detail in brackets
+  // is dropped only when it is what differs.
+  function mergeDuplicates(events) {
+    var kept = [];
+    function base(t) { return t.replace(/\s*\([^)]*\)\s*$/, ''); }
+    events.forEach(function (x) {
+      var twin = kept.filter(function (y) { return y.sort === x.sort && y.color === x.color && base(y.summary) === base(x.summary); })[0];
+      if (!twin) { kept.push(x); } else if (twin.summary !== x.summary) { twin.summary = base(x.summary); }
+    });
+    return kept;
+  }
   function renderAgenda() {
     var dayOff = value(E.dayOff) === 'on', days = [], i, j, cal, events, ev, start, end, k, now = haNow(), html = '';
     var today = haToday();
@@ -159,7 +172,7 @@
           var dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1);
           if (start < dayEnd && end > dayStart) {
             var whole = allDay || start < dayStart;
-            days[k].push({ sort: whole ? -1 : start.getTime(), time: whole ? 'Journée' : shortTime(start), summary: ev.summary || '', color: cal.color });
+            days[k].push({ sort: whole ? -1 : start.getTime(), time: whole ? '' : shortTime(start), summary: ev.summary || '', color: cal.color });
           }
         }
       }
@@ -169,22 +182,24 @@
       if (!days[k].length) { continue; }
       days[k].sort(function (a, b) { return a.sort - b.sort; });
       start = new Date(today); start.setDate(start.getDate() + k);
-      html += '<div class="agenda-day">' + (k === 0 ? 'Aujourd\'hui' : (k === 1 ? 'Demain' : WEEKDAYS[start.getDay()] + ' ' + start.getDate() + ' ' + MONTHS[start.getMonth()])) + '</div>';
-      html += days[k].map(function (x) {
-        return '<div class="event"><span class="time">' + escapeHtml(x.time) + '</span><span class="bar" style="background:' + x.color + '"></span><span class="summary">' + escapeHtml(x.summary) + '</span></div>';
+      var label = k === 0 ? 'auj.' : (k === 1 ? 'demain' : WEEKDAYS_ABBR[start.getDay()] + ' ' + start.getDate());
+      // One line per event: the day once, on its first line, and the time at the far right (none for a whole day).
+      html += mergeDuplicates(days[k]).map(function (x, n) {
+        return '<div class="event' + (n ? '' : ' new-day') + '"><span class="day">' + (n ? '' : label) + '</span><span class="bar" style="background:' + x.color + '"></span><span class="summary">' +
+          escapeHtml(x.summary) + '</span><span class="time">' + escapeHtml(x.time) + '</span></div>';
       }).join('');
     }
     if (!html) { html = '<div class="event empty">Rien de prévu</div>'; }
     if (setHtml('agenda', html) || remeasure) { fitAgenda(); }
   }
-  // Keep only what fits in the panel, without cutting a line, and never leave a day heading alone at the bottom.
+  // Keep only what fits in the panel, without cutting a line.
   function fitAgenda() {
     var list = el('agenda'), panel = el('agenda-panel'), bottom;
     if (!list || !panel) { return; }
     // Start again from the full list: lines removed by an earlier measure may fit now.
     if (remeasure) { list.innerHTML = list.getAttribute('data-h') || ''; }
-    bottom = panel.getBoundingClientRect().bottom - 12;
-    while (list.lastElementChild && (list.lastElementChild.getBoundingClientRect().bottom > bottom || list.lastElementChild.className === 'agenda-day')) {
+    bottom = panel.getBoundingClientRect().bottom - 6;
+    while (list.lastElementChild && list.lastElementChild.getBoundingClientRect().bottom > bottom) {
       list.removeChild(list.lastElementChild);
     }
   }
