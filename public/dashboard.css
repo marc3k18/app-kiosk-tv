@@ -126,7 +126,8 @@ body[data-avis="gris"] { --avis-bande: rgba(120, 128, 148, .25); --avis-texte: #
 .alert.notice { border-color: #5fa4ff; background: rgba(28, 58, 118, .5); }
 
 /* Bottom tiles */
-#tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#tiles { display: grid; grid-template-columns: repeat(20, 1fr); gap: 8px; }
+.tile { grid-column: span 5; }
 .tile { border-radius: 14px; overflow: hidden; padding: 8px 14px; background: rgba(255, 255, 255, .08); min-width: 0; }
 .tile .title { font-size: 22px; color: #c9d1ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .value { font: 500 46px/1.1 Fraunces, serif; white-space: nowrap; }
@@ -279,6 +280,12 @@ body.disconnected .panel { border: 2px dashed rgba(255, 255, 255, .6); }
 /* Bottom tiles: long titles on the second row wrap to two lines. */
 #tiles .tile { position: relative; }
 #tiles .tile:nth-child(n+5) .title { white-space: normal; font-size: 20px; line-height: 1.1; padding-right: 16px; }
+/* Four tiles on the first row; with nine tiles, the second row holds five narrower ones. */
+#tiles .tile:nth-child(5):nth-last-child(5), #tiles .tile:nth-child(5):nth-last-child(5) ~ .tile { grid-column: span 4; }
+/* Narrow network tile: download and upload on their own line, the unit next to the title. */
+#tiles .tile:nth-child(5):nth-last-child(5) ~ .tile.network .value { font-size: 26px; line-height: 1.1; padding-top: 2px; }
+#tiles .tile:nth-child(5):nth-last-child(5) ~ .tile.network .value span { display: block; }
+#tiles .tile:nth-child(5):nth-last-child(5) ~ .tile.network .value small { position: absolute; top: 10px; right: 12px; font-size: 15px; color: #a9b3d6; }
 /* The smart plug dot, top right: green on, red off. */
 .tile .plug { position: absolute; top: 10px; right: 10px; width: 12px; height: 12px; border-radius: 50%; }
 .tile .plug.on { background: #2EDB6B; box-shadow: 0 0 8px #2EDB6B; }

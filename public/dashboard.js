@@ -383,7 +383,7 @@
   function temperatureTile(t) {
     var d = t.decimals === undefined ? 1 : t.decimals, missing = value(t.entity) === null;
     return tileHtml(t.label, degrees(t.entity, d) || NO_DATA, missing && t.showUnavailable ? 'indisponible' : '', missing ? 'stale' : '',
-      chartHtml(history[t.entity], t.color || '#7fd1ff', d, '°'), t.plug);
+      chartHtml(history[t.entity], t.color || '#7fd1ff', d, '°'), t.plug, t.fan);
   }
   var TILE_TYPES = { glucose: glucoseTile, climate: climateTile, power: powerTile, network: networkTile, temperature: temperatureTile };
   function renderTiles() {
