@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.1.3] - 2026-12-21
+
+### Changed
+- Cameras are back to their full 16:9 picture, nothing is cropped. The agenda shows what fits below.
+
 ## [1.1.2] - 2026-12-21
 
 ### Changed

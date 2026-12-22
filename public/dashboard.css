@@ -272,7 +272,7 @@ body.disconnected .panel { border: 2px dashed rgba(255, 255, 255, .6); }
 /* Cameras fill their whole column, without border or padding. */
 #cameras-panel { padding: 0; border: 0; background: transparent; }
 #cameras { gap: 6px; }
-#cameras-panel .camera { height: 227px; border-radius: 20px; }
+#cameras-panel .camera { height: 271px; border-radius: 20px; }
 
 /* Bottom tiles: long titles on the second row wrap to two lines. */
 #tiles .tile { position: relative; }
