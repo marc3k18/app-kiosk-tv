@@ -286,6 +286,15 @@ body.disconnected .panel { border: 2px dashed rgba(255, 255, 255, .6); }
 #tiles .tile:nth-child(5):nth-last-child(5) ~ .tile.network .value { font-size: 26px; line-height: 1.1; padding-top: 2px; }
 #tiles .tile:nth-child(5):nth-last-child(5) ~ .tile.network .value span { display: block; }
 #tiles .tile:nth-child(5):nth-last-child(5) ~ .tile.network .value small { position: absolute; top: 10px; right: 12px; font-size: 15px; color: #a9b3d6; }
+/* Both rows fill the panel. In every tile the title is at the top, the value sits right above the chart, and the
+   chart touches the bottom edge: values and charts line up from one tile to the next. */
+#tiles { height: 100%; grid-template-rows: 1fr 1fr; }
+#tiles .tile { display: flex; flex-direction: column; min-height: 0; }
+#tiles .tile > * { flex: none; }
+#tiles .tile .title, #tiles .tile .sub { order: -1; }
+#tiles .tile .value { margin-top: auto; }
+#tiles .tile > svg:not(.fan), #tiles .tile .chart { margin: 4px -14px -8px; }
+#tiles .tile > svg:not(.fan), #tiles .tile .chart svg { height: 56px; }
 /* The smart plug dot, top right: green on, red off. */
 .tile .plug { position: absolute; top: 10px; right: 10px; width: 12px; height: 12px; border-radius: 50%; }
 .tile .plug.on { background: #2EDB6B; box-shadow: 0 0 8px #2EDB6B; }

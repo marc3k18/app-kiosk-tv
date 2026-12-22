@@ -367,7 +367,9 @@
   }
   function climateTile(t) {
     var h = number(t.humidity);
-    return tileHtml(t.label, (degrees(t.temperature, 1) || NO_DATA) + (h !== null ? ' <small>' + fmt(h, 0) + ' %</small>' : ''), '', '', '', null, t.fan);
+    // The last 24 hours: temperature in red, humidity in blue, each line on its own scale.
+    return tileHtml(t.label, (degrees(t.temperature, 1) || NO_DATA) + (h !== null ? ' <small>' + fmt(h, 0) + ' %</small>' : ''), '', '',
+      '<svg viewBox="0 0 180 30" preserveAspectRatio="none">' + sparkline(history[t.humidity], 180, 30, '#5ba8ff') + sparkline(history[t.temperature], 180, 30, '#ff5a4e') + '</svg>', null, t.fan);
   }
   // Live power draw, with the last hour as a line.
   function powerTile(t) {
@@ -395,6 +397,7 @@
     if (t.type === 'power') { hourlyCharts.push(t.entity); }
     if (t.type === 'network') { hourlyCharts.push(t.download, t.upload); }
     if (t.type === 'temperature') { dailyCharts.push(t.entity); }
+    if (t.type === 'climate') { dailyCharts.push(t.temperature, t.humidity); }
   });
 
   // ---------- The house and the living sky: scene.js and vivant.js, wired as on the tablet ----------

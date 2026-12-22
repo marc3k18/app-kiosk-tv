@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-21
+
+### Added
+- The `climate` tile has a chart of the last 24 hours: temperature in red, humidity in blue.
+
+### Changed
+- The tiles fill their panel, and every chart starts at the same height and touches the bottom of its tile.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added
