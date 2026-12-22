@@ -208,6 +208,30 @@
   // The go2rtc player can stay stuck on a black picture (a WebRTC connection that never completes keeps it from
   // reconnecting). A watchdog starts a fresh player when a camera's picture has not moved for 45 seconds.
   var CAMERA_STALL = 45000, cameraWatch = [];
+  // A 1920 pixel wide picture shown 470 pixels wide by the browser's compositor skips pixels: fine lines turn jagged.
+  // Each new frame is drawn on a canvas of the exact size on screen instead, with high quality scaling.
+  // The video stays visible until the first frame is drawn, and for good on a browser without requestVideoFrameCallback.
+  function smoothCamera(tile, player) {
+    var v = player.video, canvas = tile.querySelector('canvas'), ctx;
+    tile.classList.remove('smooth');
+    if (!v || !v.requestVideoFrameCallback) { return; }
+    if (!canvas) { canvas = document.createElement('canvas'); tile.insertBefore(canvas, player.nextSibling); }
+    ctx = canvas.getContext('2d', { alpha: false });
+    function draw() {
+      if (player.parentNode !== tile) { return; }
+      var box = tile.getBoundingClientRect(), W = Math.round(box.width), H = Math.round(box.height), w = v.videoWidth, h = v.videoHeight, k;
+      if (w && h && W && H) {
+        if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        // Same framing as object-fit: cover.
+        k = Math.max(W / w, H / h);
+        ctx.drawImage(v, (w - W / k) / 2, (h - H / k) / 2, W / k, H / k, 0, 0, W, H);
+        tile.classList.add('smooth');
+      }
+      v.requestVideoFrameCallback(draw);
+    }
+    v.requestVideoFrameCallback(draw);
+  }
   function startCamera(i) {
     var tile = el('camera-' + i), old = tile.querySelector('video-stream'), video;
     if (!window.customElements || !window.customElements.get('video-stream')) { return false; }
@@ -220,6 +244,7 @@
     video.mode = 'mse,webrtc'; video.media = 'video'; video.background = true;
     video.src = C.go2rtc + encodeURIComponent(cameras[i].stream);
     tile.insertBefore(video, tile.firstChild);
+    smoothCamera(tile, video);
     cameraWatch[i] = { time: -1, since: Date.now() };
     return true;
   }

@@ -109,6 +109,10 @@ body[data-avis="gris"] { --avis-bande: rgba(120, 128, 148, .25); --avis-texte: #
 #cameras { display: grid; gap: 14px; }
 .camera { position: relative; height: 241px; border-radius: 14px; overflow: hidden; background: #0b1026; box-shadow: 0 0 0 0 transparent; }
 .camera video-stream, .camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Smooth picture (dashboard.js): the canvas covers the video, which keeps playing behind it. */
+.camera canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.camera.smooth canvas { display: block; }
+.camera.smooth video-stream { opacity: 0; }
 /* go2rtc player: no buttons or status text over the video, it is a TV. */
 .camera .info { display: none; }
 .camera video::-webkit-media-controls { display: none !important; }

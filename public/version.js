@@ -1,2 +1,2 @@
 // Published version. dashboard.js reloads the page when this changes on the server. Keep it equal to the VERSION file.
-window.KIOSK_VERSION = '1.3.3';
+window.KIOSK_VERSION = '1.3.4';
