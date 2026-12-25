@@ -335,16 +335,23 @@
   // Every chart covers the same 12 hours.
   var CHART_HOURS = 12;
   function chartStart() { return Date.now() - CHART_HOURS * 3600000; }
-  // A temperature that has not changed for 3 hours is not live anymore (sensor out of range, dead battery): a sensor that
-  // answers moves at least once an hour. Its age in minutes then, null otherwise. Test: #test=stale
-  var SENSOR_STALE_MINUTES = 180;
-  function staleAge(id) {
-    var since = id && value(id) !== null && HA.depuis ? HA.depuis(id) : null, age;
-    if (since === null) { return null; }
-    age = /test=stale/.test(window.location.hash) ? 26 * 60 : Math.round((Date.now() - since) / 60000);
-    return age > SENSOR_STALE_MINUTES ? age : null;
+  // A temperature that has not moved for 3 hours is not live anymore (sensor out of range, dead battery): a sensor that
+  // answers moves at least once an hour. The age comes from the recorded values, not from last_changed, which starts over
+  // when Home Assistant restarts. staleSince gives the last move (milliseconds), null when the value is live. Test: #test=stale
+  var SENSOR_STALE = 180 * 60000, moves = {};
+  function staleSince(id) {
+    var m = moves[id];
+    if (/test=stale/.test(window.location.hash)) { return Date.now() - 5 * 3600000; }
+    if (!m || value(id) === null || number(id) !== m.v || Date.now() - m.t <= SENSOR_STALE) { return null; }
+    return m.t;
   }
-  function ageText(min) { return 'il y a ' + (min < 90 ? min + ' min' : (min < 48 * 60 ? Math.round(min / 60) + ' h' : Math.round(min / 1440) + ' jours')); }
+  function ageText(min) { return 'il y a ' + (min < 90 ? min + ' min' : Math.round(min / 60) + ' h'); }
+  function staleText(id) {
+    var t = staleSince(id), hours;
+    if (t === null) { return ''; }
+    hours = (Date.now() - t) / 3600000;
+    return hours > CHART_HOURS - 0.1 ? 'plus de ' + CHART_HOURS + ' h' : ageText(Math.round(hours * 60));
+  }
   // Slow values (temperature, humidity): every change recorded by Home Assistant.
   function loadHistory(ids) {
     ids = ids.filter(Boolean);
@@ -356,7 +363,11 @@
         // The first state may be older than the period: it starts the line. The last state still holds: the line runs until now.
         var all = ((r && r[id]) || []).filter(function (p) { return p.lu; }).map(function (p) { return { t: Math.max(from, p.lu * 1000), v: parseFloat(p.s) }; });
         var last = all[all.length - 1], points = all.filter(function (p) { return !isNaN(p.v); });
-        if (last && !isNaN(last.v) && !staleAge(id)) { points.push({ t: Date.now(), v: last.v }); }
+        // Last time the value really moved (the start of the period when it did not).
+        moves[id] = points.reduce(function (m, p) { return m && m.v === p.v ? m : { t: p.t, v: p.v }; }, null);
+        var since = staleSince(id);
+        // Not live anymore: the line stops at the last move.
+        if (since !== null) { points = points.filter(function (p) { return p.t <= since; }); } else if (last && !isNaN(last.v)) { points.push({ t: Date.now(), v: last.v }); }
         history[id] = points;
       });
       renderTiles();
@@ -455,9 +466,9 @@
       glucoseChart(t));
   }
   function climateTile(t) {
-    var h = number(t.humidity), age = staleAge(t.temperature);
+    var h = number(t.humidity), age = staleText(t.temperature);
     // Temperature in red, humidity in blue, each line on its own scale.
-    return tileHtml(t.label, (degrees(t.temperature, 1) || NO_DATA) + (h !== null ? ' <small>' + fmt(h, 0) + ' %</small>' : ''), age ? ageText(age) : '', age ? 'stale' : '',
+    return tileHtml(t.label, (degrees(t.temperature, 1) || NO_DATA) + (h !== null ? ' <small>' + fmt(h, 0) + ' %</small>' : ''), age, age ? 'stale' : '',
       '<svg viewBox="0 0 180 30" preserveAspectRatio="none">' + sparkline(history[t.humidity], 180, 30, '#5ba8ff') + sparkline(history[t.temperature], 180, 30, '#ff5a4e') + '</svg>', null, t.fan);
   }
   // Live power draw; the line ends on the current value.
@@ -472,8 +483,8 @@
       '<svg viewBox="0 0 180 30" preserveAspectRatio="none">' + sparkline(history[t.download], 180, 30, '#40E0D0', range) + sparkline(history[t.upload], 180, 30, '#FFD700', range) + '</svg>');
   }
   function temperatureTile(t) {
-    var d = t.decimals === undefined ? 1 : t.decimals, missing = value(t.entity) === null, age = staleAge(t.entity);
-    return tileHtml(t.label, degrees(t.entity, d) || NO_DATA, age ? ageText(age) : (missing && t.showUnavailable ? 'indisponible' : ''), missing || age ? 'stale' : '',
+    var d = t.decimals === undefined ? 1 : t.decimals, missing = value(t.entity) === null, age = staleText(t.entity);
+    return tileHtml(t.label, degrees(t.entity, d) || NO_DATA, age || (missing && t.showUnavailable ? 'indisponible' : ''), missing || age ? 'stale' : '',
       chartHtml(history[t.entity], t.color || '#7fd1ff', d, '°'), t.plug, t.fan);
   }
   var TILE_TYPES = { glucose: glucoseTile, climate: climateTile, power: powerTile, network: networkTile, temperature: temperatureTile };

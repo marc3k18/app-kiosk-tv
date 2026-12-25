@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.3.7] - 2026-12-25
+
+### Fixed
+- The age of a temperature comes from the recorded values: a restart of Home Assistant no longer makes an old reading look fresh.
+
 ## [1.3.6] - 2026-12-25
 
 ### Added
