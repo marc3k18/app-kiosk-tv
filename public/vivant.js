@@ -1,4 +1,4 @@
-// Shared with the author's wall tablet project (same code, French names kept). Changes for the TV: the sun always comes from Home Assistant (see soleil) and stays above the house (see astreX).
+// Shared with the author's wall tablet project (same code, French names kept). Changes for the TV: the sun always comes from Home Assistant (see soleil) and stays above the house (see astreX); what lies in the grass is raised above the tiles (see HAUSSE).
 // The living scene: the sky, the weather and the seasons follow what happens outside.
 // - The sky changes colour with the sun's elevation. The sun moves, the moon shows its real phase.
 // - Home Assistant's weather brings clouds, rain, snow, sleet, fog and lightning.
@@ -396,6 +396,8 @@ window.Vivant = (function () {
   }
   // The house is mirrored (scene.js): what touches the house is drawn as before then flipped with it (x -> 960 - x).
   function surMaison(m) { return m ? '<g transform="translate(960,0) scale(-1,1)">' + m + '</g>' : ''; }
+  // TV: the tiles hide the bottom of the ground, so what lies in the grass (puddles, glaze, glints) sits a bit higher than on the tablet.
+  var HAUSSE = 22;
   // The three firs of the scenery, as scene.js draws them: x, base, height, width.
   var SAPINS = [[62, 716, 150, 78], [930, 706, 160, 80], [968, 712, 112, 58]];
   // What lies on the fir branches: a glaze with small icicles (freezing rain) or a white edge (hoar frost).
@@ -444,7 +446,7 @@ window.Vivant = (function () {
       L = e.flaques; t = L === 1 ? 0.6 : (L === 3 ? 1.35 : 1);
       for (i = 0; i < (L === 1 ? 2 : (L === 3 ? 6 : 4)); i++) {
         x = [150, 520, 700, 880, 330, 1060][i];
-        o += '<ellipse cx="' + x + '" cy="' + (778 + i % 2 * 8) + '" rx="' + ((46 + i % 4 * 8) * t).toFixed(0) + '" ry="' + (6 * t).toFixed(1) + '" fill="#C4DBFF" opacity=".75"/><ellipse cx="' + (x - 10) + '" cy="' + (776 + i % 2 * 8) + '" rx="' + (16 * t).toFixed(0) + '" ry="1.6" fill="#fff" opacity=".6"/>';
+        o += '<ellipse cx="' + x + '" cy="' + (778 - HAUSSE + i % 2 * 8) + '" rx="' + ((46 + i % 4 * 8) * t).toFixed(0) + '" ry="' + (6 * t).toFixed(1) + '" fill="#C4DBFF" opacity=".75"/><ellipse cx="' + (x - 10) + '" cy="' + (776 - HAUSSE + i % 2 * 8) + '" rx="' + (16 * t).toFixed(0) + '" ry="1.6" fill="#fff" opacity=".6"/>';
       }
     }
     if (e.temp <= -12) {
@@ -469,7 +471,7 @@ window.Vivant = (function () {
       m += '<g transform="translate(710,574)" fill="none" stroke="#E6F4FF" stroke-linecap="round" opacity="' + g.toFixed(2) + '"><path d="M68 101 H116" stroke-width="3"/><path d="M42 125 Q46 117 59 118" stroke-width="2.5"/><path d="M72 103v6M84 103v9M97 103v5M110 103v8" stroke-width="1.6"/></g>';
       for (i = 0; i < 4; i++) {
         x = [210, 560, 760, 1090][i];
-        o += '<ellipse cx="' + x + '" cy="' + (780 + i % 2 * 7) + '" rx="' + (70 + i * 10) + '" ry="5" fill="#E4F0FF" opacity="' + (g * 0.5).toFixed(2) + '"/><path d="M' + (x - 30) + ' ' + (778 + i % 2 * 7) + ' h34" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity="' + (g * 0.8).toFixed(2) + '"/>';
+        o += '<ellipse cx="' + x + '" cy="' + (780 - HAUSSE + i % 2 * 7) + '" rx="' + (70 + i * 10) + '" ry="5" fill="#E4F0FF" opacity="' + (g * 0.5).toFixed(2) + '"/><path d="M' + (x - 30) + ' ' + (778 - HAUSSE + i % 2 * 7) + ' h34" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity="' + (g * 0.8).toFixed(2) + '"/>';
       }
       o += surSapins('#DFF1FF', g, true);
     } else if (/gelee/.test(e.rosee)) { o += surSapins('#F2F7FF', 0.6, false); }
@@ -634,14 +636,14 @@ window.Vivant = (function () {
     // Dew on the lawn, hoar frost: small glints in the grass.
     if (rosee || gelee) {
       for (i = 0; i < 18; i++) {
-        g = point(couches.glace, 'v-eclat' + (rosee ? ' v-rosee' : ''), ecranX(entre(r2, 0, 1280)), ecranY(choix(r2, [entre(r2, 704, 728), entre(r2, 772, 798), entre(r2, 772, 798)])));
+        g = point(couches.glace, 'v-eclat' + (rosee ? ' v-rosee' : ''), ecranX(entre(r2, 0, 1280)), ecranY(choix(r2, [entre(r2, 704, 728), entre(r2, 772, 798) - HAUSSE, entre(r2, 772, 798) - HAUSSE])));
         t = entre(r2, 2.4, 5.5); g.style.animationDuration = t.toFixed(1) + 's'; g.style.animationDelay = (-entre(r2, 0, t)).toFixed(1) + 's';
       }
     }
     // Freezing rain glaze: glints on the car, the firs, the driveway and the lawn.
     if (e.verglas) {
       [[158, 674, 1], [200, 696, 1], [173, 715, 1], [62, 640, 1], [40, 690, 1], [930, 625, 1], [950, 680, 1], [968, 650, 1], [560, 782, 0], [760, 780, 0], [1090, 786, 0], [210, 780, 0]].forEach(function (p) {
-        g = point(couches.glace, 'v-eclat' + (p[2] ? ' v-chez' : ''), ecranX(p[0]), ecranY(p[1]));
+        g = point(couches.glace, 'v-eclat' + (p[2] ? ' v-chez' : ''), ecranX(p[0]), ecranY(p[2] ? p[1] : p[1] - HAUSSE));
         t = entre(r2, 1.8, 4.5); g.style.animationDuration = t.toFixed(1) + 's'; g.style.animationDelay = (-entre(r2, 0, t)).toFixed(1) + 's';
       });
     }
