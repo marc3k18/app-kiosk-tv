@@ -372,3 +372,27 @@ body.disconnected .panel { border: 2px dashed rgba(255, 255, 255, .6); }
 #now-playing img { flex: none; width: 76px; height: 76px; border-radius: 10px; object-fit: cover; background: rgba(255, 255, 255, .06); }
 #now-playing .text { min-width: 0; }
 #now-playing.hidden, #now-playing img.hidden { display: none; }
+
+/* Weather effects shared with the tablet (vivant.js). */
+/* Showers: flakes and drops fade in and out together, in bursts. */
+.v-bouffees .v-neige { animation-name: v-flotte, v-bouffee; animation-timing-function: linear, ease-in-out; }
+.v-bouffees .v-pluie { animation-name: v-chute, v-bouffee; animation-timing-function: linear, ease-in-out; }
+@keyframes v-bouffee { 0%, 40%, 100% { opacity: 1; } 58%, 82% { opacity: .06; } }
+/* Glints of dew, hoar frost and freezing rain; drops of the thaw under the roof edge. */
+.v-eclat { width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 7px 2px rgba(220, 240, 255, .9); animation: v-clin 3s ease-in-out infinite; will-change: opacity; }
+.v-eclat.v-rosee { width: 4px; height: 4px; box-shadow: 0 0 5px 1px rgba(190, 232, 255, .85); }
+.v-degel { width: 4px; height: 7px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: rgba(208, 230, 255, .95); opacity: 0; animation: v-degel 2.4s ease-in infinite; will-change: transform, opacity; }
+@keyframes v-degel { 0% { opacity: 0; transform: translateY(0) scaleY(.4); } 18% { opacity: 1; transform: translateY(0) scaleY(1); } 32% { opacity: 1; transform: translateY(5px); } 100% { opacity: .6; transform: translateY(168px); } }
+/* The weather vane on the roof: seen from the front, the arrow shortens and flips as it turns (--s), and wobbles in the gusts (--a, --t). */
+.v-girouette { position: absolute; width: 60px; height: 56px; filter: drop-shadow(0 0 1px rgba(255, 255, 255, .55)); }
+.v-girouette .v-mat { left: 29px; top: 12px; width: 2px; height: 44px; background: #1B2140; }
+.v-girouette .v-croix { left: 19px; top: 34px; width: 22px; height: 2px; background: #1B2140; }
+.v-girouette .v-fleche { left: 4px; top: 2px; width: 52px; height: 22px; background: #1B2140; clip-path: polygon(0 9%, 23% 9%, 31% 41%, 77% 41%, 77% 9%, 100% 50%, 77% 91%, 77% 59%, 31% 59%, 23% 91%, 0 91%, 10% 50%);
+  animation: v-girouette var(--t, 3s) ease-in-out infinite alternate; will-change: transform; }
+@keyframes v-girouette { from { transform: scaleX(calc(var(--s, 1) - var(--a, .1))); } to { transform: scaleX(calc(var(--s, 1) + var(--a, .1))); } }
+/* Gusts: the firs lean from their base, and their string lights with them. */
+#sapins { transform-box: view-box; transform-origin: 0 712px; transition: transform 1.2s ease-in-out; }
+.v-sapins-lum { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 878px; transition: transform 1.2s ease-in-out; }
+#sapins.v-plie, .v-sapins-lum.v-plie { transform: skewX(var(--plie, -3deg)); }
+/* What is coming ("Neige vers 19 h"), ahead of the other chips. */
+.chip.coming { border-color: #FFC65C; font-weight: 600; }

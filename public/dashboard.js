@@ -53,7 +53,9 @@
   // ---------- Welcome message and chips (only the ones that are not 0) ----------
   function renderWelcome() {
     setHtml('welcome', escapeHtml(value(E.welcomeMessage) || ''));
-    setHtml('chips', chips.map(function (c) {
+    // What is coming in the next hours ("Neige vers 19 h"), a sentence prepared by Home Assistant: the first chip, only when there is one.
+    var coming = String(value(E.comingWeather) || '').split('|')[3] || '';
+    setHtml('chips', (coming ? '<span class="chip coming">' + escapeHtml(coming) + '</span>' : '') + chips.map(function (c) {
       var x = value(c.entity);
       if (x === null || x === '0' || x === '') { return ''; }
       return '<span class="chip ' + (c.style || '') + '">' + escapeHtml(c.label) + '<b>' + escapeHtml(x) + '</b></span>';

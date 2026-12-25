@@ -15,7 +15,9 @@
       avisMeteo: E.alertWeather, avisTemp: E.alertTemperature, avisVent: E.alertWind, avisNiveau: E.alertLevel,
       dehors: E.outdoorTemperature, humiditeDehors: E.outdoorHumidity, rafales: E.windGust, directionVent: E.windDirection,
       refroidissement: E.windChill, humidex: E.humidex, probaPluie: E.precipitationProbability,
-      intensitePluie: E.precipitationIntensity, risqueOrage: E.thunderstormProbability, uv: E.uvIndex, visibilite: E.visibility
+      intensitePluie: E.precipitationIntensity, risqueOrage: E.thunderstormProbability, uv: E.uvIndex, visibilite: E.visibility,
+      solMouille: E.wetGround, ilPleut: E.rainingNow, cielSombre: E.skyDarkness, forcePrecip: E.precipitationStrength,
+      verglas: E.freezingRain, rosee: E.dewAndMist, tempete: E.stormSnow, bientot: E.comingWeather
     }
   };
   // The Home Assistant access token, from token.js (served outside of Git). KIOSKTV_JETON is the older name.

@@ -6,11 +6,14 @@
 //   fireflies, falling leaves, pumpkins, geese.
 // - Christmas lights twinkle, and disappear when the Christmas switch is off.
 // Everything that moves is made of small HTML elements animated by transform or opacity: the big SVG drawing is never redrawn.
+// Home Assistant also gives: the real rain and light at home, the wet ground, what is coming in the next hours,
+// the fine strength of rain and snow, freezing rain, dew, hoar frost and mist, and the snow of the current storm.
+// The wind turns a weather vane and bends the firs, the sun casts shadows, the thaw drips from the roof.
 // To try a combination, add to the address:  #decor=meteo:lightning-rainy,elev:-20,mois:7,jour:15,vent:30,noel:on
 window.Vivant = (function () {
   'use strict';
   var C = window.TABLETTE, K = 1778 / 1280, DY = 1000 - 800 * K;
-  var cle = '', couches = null, horloge = null, vu = {}, essai = lireEssai();
+  var cle = '', couches = null, horloge = null, vu = {}, essai = lireEssai(), reel = null, minuterieApercu = null, plie = false;
 
   function lireEssai() {
     var m = /decor=([^&]+)/.exec(decodeURIComponent(window.location.hash || '')), o = {};
@@ -44,6 +47,21 @@ window.Vivant = (function () {
     if (typeof a.elevation === 'number') { soleil.dernier = { elev: a.elevation, azim: typeof a.azimuth === 'number' ? a.azimuth : 180 }; }
     return soleil.dernier || null;
   }
+  // A text state of Home Assistant, with its test value in the URL (underscores stand for spaces).
+  function texte(cle, nom, defaut) {
+    var v = window.HA && C.entites[cle] ? HA.valeur(C.entites[cle]) : null;
+    if (essai[nom] !== undefined) { return String(essai[nom]).replace(/_/g, ' '); }
+    return v === null || v === undefined || v === 'unknown' || v === 'unavailable' ? defaut : String(v);
+  }
+  // What is coming in the next hours, written by a Home Assistant automation as "type|hours|pressure drop|sentence":
+  // type is neige, pluie, fin-neige, fin-pluie or rien; the drop is in hPa over the next three hours.
+  // Test: #decor=vient:neige,vienth:2,chute:6
+  function vient() {
+    var p = texte('bientot', 'bientot', 'rien|0|0|').split('|'), o = { type: p[0] || 'rien', h: +p[1] || 0, chute: +p[2] || 0, texte: p[3] || '' };
+    if (essai.vient !== undefined) { o.type = essai.vient; o.h = essai.vienth !== undefined ? +essai.vienth : 2; o.texte = ''; }
+    if (essai.chute !== undefined) { o.chute = +essai.chute; }
+    return o;
+  }
   function moment() { var so = soleil(), e = so ? so.elev : null; return e === null ? null : (e > 6 ? 'jour' : (e > -6 ? 'crepuscule' : 'nuit')); }
   function mesure(cle, nom, defaut) {
     var v = window.HA && C.entites[cle] ? HA.nombre(C.entites[cle]) : null;
@@ -64,7 +82,8 @@ window.Vivant = (function () {
   function suivre(e) {
     var m = {}, t = Date.now(), mouille;
     try { m = JSON.parse(window.localStorage.getItem('tablette.dehors') || '{}') || {}; } catch (x) { m = {}; }
-    if (t - (m.t || 0) >= 60000 || !m.t) {
+    // During a preview of a coming day (apercu), nothing is remembered: the real weather keeps its own traces.
+    if (reel === null && (t - (m.t || 0) >= 60000 || !m.t)) {
       m.t = t;
       if (/snowy/.test(e.meteo) && e.temp <= 2) { m.fraiche = t; }
       if (/rainy|pouring/.test(e.meteo)) { m.pluie = t; }
@@ -76,7 +95,12 @@ window.Vivant = (function () {
     e.neige = essai.neige !== undefined ? +essai.neige : (essai.mois !== undefined ? (e.saison === 'hiver' ? 5 : 0) : borne(lu('neigeSol'), 0, 10));
     e.blanc = e.neige > 0.6;
     e.fraiche = essai.fraiche !== undefined ? essai.fraiche === 'on' : (!!m.fraiche && t - m.fraiche < 6 * 3600000);
-    e.mouille = essai.mouille !== undefined ? essai.mouille === 'on' : (mouille || (!!m.pluie && t - m.pluie < 45 * 60000));
+    e.mouille = essai.mouille !== undefined ? essai.mouille === 'on' : (mouille || e.sol >= 1 || e.pleut || (!!m.pluie && t - m.pluie < 45 * 60000));
+    // Puddle size, 1 to 3: the wet ground level of Home Assistant (yard rain sensor and rain fallen at the nearby station).
+    e.flaques = e.mouille ? borne(Math.round(e.sol) || 2, 1, 3) : 0;
+    // Thaw: snow on the ground and above zero. Glaze: freezing rain left ice behind.
+    e.degel = e.blanc && e.temp > 0.5 && !/snowy/.test(e.meteo);
+    e.verglas = e.glace >= 0.08;
     e.arc = essai.arc !== undefined ? essai.arc === 'on' : (!mouille && !!m.pluie && t - m.pluie < 45 * 60000 && e.elev > 4 && e.elev < 42 && (COUVERT[e.meteo] || 0) < 0.5);
   }
   // Moon altitude and snow on the ground come from Home Assistant (template sensors, see docs/home-assistant.md).
@@ -117,7 +141,15 @@ window.Vivant = (function () {
       humid: mesure('humiditeDehors', 'humid', 60), proba: mesure('probaPluie', 'proba', 0), avis: avis(),
       // The alert level, from Home Assistant. Test: #decor=niveau:rouge
       niveau: essai.niveau !== undefined ? essai.niveau : ((window.HA && C.entites.avisNiveau && HA.valeur(C.entites.avisNiveau)) || 'aucun'),
-      arrose: essai.arrose !== undefined ? essai.arrose === 'on' : (C.arrosage || []).some(function (id) { return !!window.HA && HA.valeur(id) === 'on'; })
+      arrose: essai.arrose !== undefined ? essai.arrose === 'on' : (C.arrosage || []).some(function (id) { return !!window.HA && HA.valeur(id) === 'on'; }),
+      // Computed by Home Assistant (template sensors "TP - Décor - ..."), each with its test value in the URL.
+      // sol: wet ground, 0 to 3. pleut: real rain at home. sombre: real darkness of the sky, 0 to 1. glace: freezing rain glaze, 0 to 1.
+      // tempete: centimetres of snow fallen in the current storm. force: fine strength of rain or snow (faible, moyenne, normale, forte,
+      // with "averses" for showers). rosee: words among rosee (dew), gelee (hoar frost), brume (mist). vient: what is coming.
+      // Test: #decor=sol:3,pleut:on,sombre:0.8,glace:0.7,tempete:12,force:forte_averses,rosee:gelee_brume
+      sol: mesure('solMouille', 'sol', 0), pleut: texte('ilPleut', 'pleut', 'off') === 'on', sombre: borne(mesure('cielSombre', 'sombre', 0), 0, 1),
+      glace: borne(mesure('verglas', 'glace', 0), 0, 1), tempete: Math.max(0, mesure('tempete', 'tempete', 0)),
+      force: texte('forcePrecip', 'force', 'normale'), rosee: texte('rosee', 'rosee', 'rien'), vient: vient()
     };
   }
 
@@ -165,6 +197,8 @@ window.Vivant = (function () {
       tombe: creer(racine, 'v-couche'), eclair: creer(racine, 'v-eclair') };
     couches.fond = document.createElement('div'); couches.fond.className = 'v-couche'; racine.insertBefore(couches.fond, couches.voile);
     couches.vapeur = creer(racine, 'v-couche'); couches.vent = creer(racine, 'v-couche'); couches.arrosoir = creer(racine, 'v-couche');
+    // Low mist, the weather vane on the roof, and the glints and drops of dew, frost, glaze and thaw.
+    couches.bas = creer(racine, 'v-couche'); couches.toit = creer(racine, 'v-couche v-chez'); couches.glace = creer(racine, 'v-couche');
     // The glass: over everything else on the screen, for rain drops and the weather alert banner.
     couches.vitre = creer(el('s'), 'v-vitre');
     couches.eclair.innerHTML = '<svg width="1778" height="700" viewBox="0 0 1778 700"><path id="v-foudre" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg>';
@@ -215,8 +249,9 @@ window.Vivant = (function () {
       n.style.animationDuration = duree.toFixed(0) + 's'; n.style.animationDelay = (-entre(r, 0, duree)).toFixed(0) + 's';
     }
     }
-    couches.voile.style.opacity = borne((couvert - 0.3) * 0.9, 0, 0.55).toFixed(2);
-    couches.voile.style.color = melange('#0C1224', orage ? '#3F4656' : '#9AA5B8', jourT);
+    // The real light outside: when it is much darker than a clear day, the veil thickens and darkens.
+    couches.voile.style.opacity = borne(Math.max((couvert - 0.3) * 0.9, e.sombre * 0.5), 0, 0.55).toFixed(2);
+    couches.voile.style.color = melange(melange('#0C1224', orage ? '#3F4656' : '#9AA5B8', jourT), '#2A3142', e.sombre * 0.7);
     vider(couches.brume);
     // Fog, or a lighter mist when visibility drops under 4 km.
     if (e.meteo === 'fog' || e.visi < 4) {
@@ -237,7 +272,9 @@ window.Vivant = (function () {
       f.style.left = entre(r, -8, 100).toFixed(1) + '%';
       duree = sorte === 'neige' ? entre(r, 8, 16) : (sorte === 'feuille' || sorte === 'petale' ? entre(r, 9, 17) : (sorte === 'gresil' ? entre(r, 0.9, 1.5) : entre(r, 0.6, 1.1)));
       f.style.animationDuration = duree.toFixed(2) + 's'; f.style.animationDelay = (-entre(r, 0, duree)).toFixed(2) + 's';
-      if (sorte === 'neige') { f.style.width = f.style.height = choix(r, [4, 5, 6, 8]) + 'px'; f.style.opacity = choix(r, [0.5, 0.7, 0.9]); }
+      // Showers: flakes and drops come in bursts (a second animation, the same rhythm for all of them).
+      if (/averses/.test(e.force) && (sorte === 'neige' || sorte === 'pluie')) { f.style.animationDuration = duree.toFixed(2) + 's, 16s'; f.style.animationDelay = (-entre(r, 0, duree)).toFixed(2) + 's, 0s'; }
+      if (sorte === 'neige') { f.style.width = f.style.height = choix(r, /forte/.test(e.force) ? [5, 6, 8, 11] : (/faible/.test(e.force) ? [3, 4, 5] : [4, 5, 6, 8])) + 'px'; f.style.opacity = choix(r, [0.5, 0.7, 0.9]); }
       if (sorte === 'feuille') { f.style.color = choix(r, ['#E0762A', '#C9462C', '#E8B33A', '#A8521F', '#D99A2B']); }
       if (sorte === 'petale') { f.style.color = choix(r, ['#FFC4DA', '#FFE3EE', '#FFFFFF']); }
       couches.tombe.appendChild(f);
@@ -245,13 +282,19 @@ window.Vivant = (function () {
   }
   function tombe(e) {
     var r = hasard(21), m = e.meteo, sec = !/rainy|pouring|snowy|hail/.test(m), souffle = borne(Math.max(e.vent, e.rafale * 0.6) * 3, 10, 240), i, f;
-    var gouttes = Math.round(borne(45 + e.mmh * 22, 45, 150));
-    var kt = [m, e.mois, e.saison, Math.round(e.vent / 10), Math.round(e.rafale / 10), Math.round(e.mmh), e.blanc, e.rafale >= 40, e.dir > 20 && e.dir < 160, e.temp <= 0].join('|');
+    // Google's fine condition gives the strength (light, moderate, heavy) and tells showers from steady precipitation.
+    var force = /faible/.test(e.force) ? 0.4 : (/moyenne/.test(e.force) ? 0.7 : (/forte/.test(e.force) ? 1.7 : 1)), averses = /averses/.test(e.force) && !sec;
+    // Real rain at home (yard sensor and nearby station) that the weather service does not see yet: a light rain falls.
+    var vraie = e.pleut && sec && e.temp > 0 && !e.blanc;
+    var gouttes = Math.round(borne((45 + e.mmh * 22) * borne(force, 0.6, 1.3), 28, 190));
+    var kt = [m, e.mois, e.saison, Math.round(e.vent / 10), Math.round(e.rafale / 10), Math.round(e.mmh), e.blanc, e.rafale >= 40, e.dir > 20 && e.dir < 160, e.temp <= 0, e.force, vraie].join('|');
     if (kt === cles.tombe) { return; }
     cles.tombe = kt; remplacer('tombe');
+    couches.tombe.className = couches.tombe.className.replace(/ v-bouffees/g, '') + (averses ? ' v-bouffees' : '');
     couches.tombe.style.setProperty('--dx', Math.round(souffle) + 'px');
     couches.tombe.style.setProperty('--penche', (-Math.atan(souffle / 1060) * 180 / Math.PI).toFixed(1) + 'deg');
     if (m === 'rainy') { semer('pluie', gouttes, r, e); }
+    if (vraie) { semer('pluie', 40, r, e); }
     if (m === 'pouring' || m === 'lightning-rainy') { semer('pluie', Math.max(120, gouttes), r, e); }
     // Blowing snow: in winter, when gusts go over 40 km/h, snow streams along the ground.
     if (e.blanc && e.rafale >= 40) {
@@ -260,8 +303,8 @@ window.Vivant = (function () {
         f.style.animationDuration = entre(r, 1.6, 3.4).toFixed(2) + 's'; f.style.animationDelay = (-entre(r, 0, 3.4)).toFixed(2) + 's'; f.style.width = Math.round(entre(r, 30, 110)) + 'px';
       }
     }
-    if (m === 'snowy') { semer('neige', 64, r, e); }
-    if (m === 'snowy-rainy') { semer('neige', 30, r, e); semer('pluie', 40, r, e); }
+    if (m === 'snowy') { semer('neige', Math.round(64 * force), r, e); }
+    if (m === 'snowy-rainy') { semer('neige', Math.round(30 * force), r, e); semer('pluie', Math.round(40 * borne(force, 0.6, 1.3)), r, e); }
     if (m === 'hail') { semer('gresil', 60, r, e); }
     if (sec && e.saison === 'automne') { semer('feuille', e.mois === 10 ? 16 : 7, r, e); }
     if (sec && e.mois === 5) { semer('petale', 10, r, e); }
@@ -323,6 +366,8 @@ window.Vivant = (function () {
   // A garland wound around the two snowy fir trees of the scene (the same drawing as scene.js: sapin(62, 716, 150, 78) and sapin(930, 706, 160, 80)).
   function sapins() {
     var cols = ['#FF5B5B', '#5BE08A', '#5BA8FF', '#FFD25B', '#FFFFFF'], r = hasard(11), b, n = 0;
+    // Their own box, so that the lights bend with the firs in the gusts.
+    var boite = creer(couches.noel, 'v-sapins-lum');
     [[62, 716, 150, 78], [930, 706, 160, 80]].forEach(function (s) {
       var haut = s[1] - s[2] + 14, bas = s[1] - s[2] * 0.14, t, a, x, y;
       for (t = 0; t <= 1.0001; t += 0.018) {
@@ -330,11 +375,11 @@ window.Vivant = (function () {
         if (Math.cos(a) < -0.15) { continue; }
         y = haut + t * (bas - haut);
         x = s[0] + Math.sin(a) * (s[3] / 2) * (0.18 + 0.72 * t);
-        b = point(couches.noel, 'v-ampoule v-sapin', ecranX(x) - 4, ecranY(y + t * 6) - 4);
+        b = point(boite, 'v-ampoule v-sapin', ecranX(x) - 4, ecranY(y + t * 6) - 4);
         b.style.color = cols[n++ % cols.length]; b.style.animationDuration = entre(r, 1.2, 3.2).toFixed(2) + 's'; b.style.animationDelay = (-entre(r, 0, 3)).toFixed(2) + 's';
       }
       // The star on top.
-      b = point(couches.noel, 'v-etoile-sapin', ecranX(s[0]) - 9, ecranY(s[1] - s[2]) - 14);
+      b = point(boite, 'v-etoile-sapin', ecranX(s[0]) - 9, ecranY(s[1] - s[2]) - 14);
     });
   }
 
@@ -351,20 +396,56 @@ window.Vivant = (function () {
   }
   // The house is mirrored (scene.js): what touches the house is drawn as before then flipped with it (x -> 960 - x).
   function surMaison(m) { return m ? '<g transform="translate(960,0) scale(-1,1)">' + m + '</g>' : ''; }
-  // Details that depend on the weather: snowbanks, fresh tracks, puddles, frost on the windows, icicles, frosted or snowy car.
+  // The three firs of the scenery, as scene.js draws them: x, base, height, width.
+  var SAPINS = [[62, 716, 150, 78], [930, 706, 160, 80], [968, 712, 112, 58]];
+  // What lies on the fir branches: a glaze with small icicles (freezing rain) or a white edge (hoar frost).
+  function surSapins(c, op, glacons) {
+    var p = '', q = '';
+    SAPINS.forEach(function (s) {
+      var i, t, bas, hw, k;
+      for (i = 0; i < 4; i++) {
+        t = i / 4; bas = s[1] - s[2] + s[2] * (t * 0.82 + 0.42); hw = s[3] * (0.38 + 0.62 * (i + 1) / 4) / 2;
+        p += 'M' + (s[0] - hw).toFixed(0) + ' ' + bas.toFixed(0) + ' Q' + s[0] + ' ' + (bas - 6).toFixed(0) + ' ' + (s[0] + hw).toFixed(0) + ' ' + bas.toFixed(0);
+        if (glacons) { for (k = -2; k <= 2; k++) { q += 'M' + (s[0] + k * hw * 0.42).toFixed(0) + ' ' + (bas - 3 + Math.abs(k) * 1.5).toFixed(0) + 'v' + (4 + Math.abs(k + i) % 3 * 2); } }
+      }
+    });
+    return '<g class="v-chez-svg" fill="none" stroke="' + c + '" stroke-linecap="round" opacity="' + op.toFixed(2) + '"><path d="' + p + '" stroke-width="' + (glacons ? 2.4 : 4) + '"/>' + (q ? '<path d="' + q + '" stroke-width="1.5"/>' : '') + '</g>';
+  }
+  // Shadows: the house and the firs cast a shadow away from the sun, long when it is low, gone under an overcast sky.
+  function ombres(e, couvert) {
+    var op = borne((0.5 - couvert) * 0.7, 0, 0.3) * borne((e.elev - 2) / 8, 0, 1) * (1 - e.sombre), sx = astreX(e), o = '', j;
+    function jet(x, h) { var L = borne(h / Math.tan(Math.max(e.elev, 3) * Math.PI / 180), 0, h * 2.2) * 0.42; return [borne((x - sx) / 500, -1.2, 1.2) * L, 4 + L * 0.3]; }
+    if (op < 0.03) { return ''; }
+    SAPINS.forEach(function (s) {
+      var q = jet(s[0], s[2]);
+      o += '<polygon points="' + (s[0] - s[3] * 0.4).toFixed(0) + ',' + s[1] + ' ' + (s[0] + s[3] * 0.4).toFixed(0) + ',' + s[1] + ' ' + (s[0] + q[0]).toFixed(0) + ',' + (s[1] + q[1]).toFixed(0) + '"/>';
+    });
+    j = jet(560, 170); j[0] = borne(j[0], -90, 90);
+    o += '<polygon points="262,721 858,721 ' + (858 + j[0]).toFixed(0) + ',' + (721 + j[1]).toFixed(0) + ' ' + (262 + j[0]).toFixed(0) + ',' + (721 + j[1]).toFixed(0) + '"/>';
+    return '<g class="v-chez-svg" fill="' + (e.blanc ? '#4A63A8' : '#0B1A3A') + '" opacity="' + op.toFixed(2) + '">' + o + '</g>';
+  }
+  // Weather dependent details: snowbanks, fresh tracks, puddles, frosted windows, icicles, thaw, frosted or snowy car, freezing rain glaze.
   function details(e) {
-    var o = '', m = '', WX = Scene.WX, i, x, r = hasard(90), L;
-    if (e.blanc && e.neige >= 6) {
-      m += '<ellipse cx="400" cy="716" rx="345" ry="' + (8 + e.neige).toFixed(0) + '" fill="#F4F8FF"/>';
-      o += '<ellipse cx="930" cy="742" rx="90" ry="' + (6 + e.neige * 1.5).toFixed(0) + '" fill="#F4F8FF"/><ellipse cx="30" cy="750" rx="60" ry="' + (5 + e.neige).toFixed(0) + '" fill="#EEF3FD"/>';
+    var o = '', m = '', WX = Scene.WX, i, x, r = hasard(90), L, t, g, base;
+    // Snowbanks: deep snow on the ground, or a storm in progress. They rise with the centimetres fallen in the storm.
+    if (e.blanc && (e.neige >= 6 || e.tempete >= 2)) {
+      base = e.neige >= 6 ? e.neige : 3; t = Math.min(e.tempete, 20);
+      // They only grow upwards: their foot stays where it was, clear of the room names.
+      m += '<ellipse cx="400" cy="' + (716 - t * 0.35).toFixed(0) + '" rx="345" ry="' + (8 + base + t * 0.35).toFixed(0) + '" fill="#F4F8FF"/>';
+      o += '<ellipse cx="930" cy="' + (742 - t * 0.5).toFixed(0) + '" rx="90" ry="' + (6 + base * 1.5 + t * 0.5).toFixed(0) + '" fill="#F4F8FF"/><ellipse cx="30" cy="' + (750 - t * 0.4).toFixed(0) + '" rx="60" ry="' + (5 + base + t * 0.4).toFixed(0) + '" fill="#EEF3FD"/>';
     }
     if (e.blanc && e.fraiche) {
       for (i = 0; i < 9; i++) { x = 495 + i * 13 + (i % 2 ? 5 : -5); m += '<ellipse cx="' + x + '" cy="' + (724 + i * 8.6).toFixed(0) + '" rx="4" ry="2.4" fill="#7F93C9" opacity=".55"/>'; }
       m += '<path d="M770 742 L850 800 M800 735 L890 800" stroke="#8FA3D6" stroke-width="5" stroke-linecap="round" opacity=".5" fill="none"/>';
     }
+    // Puddles: few and small when the ground is only wet, more and larger when a lot of rain fell.
     if (e.mouille && !e.blanc) {
       m += '<polygon points="698,713 813,689 876,717 761,741" fill="#9FC0FF" opacity=".16"/><path d="M722 706v22M790 694v22" stroke="#FFC65C" stroke-width="5" stroke-linecap="round" opacity=".25"/>';
-      for (i = 0; i < 4; i++) { x = [150, 520, 700, 880][i]; o += '<ellipse cx="' + x + '" cy="' + (778 + i % 2 * 8) + '" rx="' + (46 + i * 8) + '" ry="6" fill="#C4DBFF" opacity=".75"/><ellipse cx="' + (x - 10) + '" cy="' + (776 + i % 2 * 8) + '" rx="16" ry="1.6" fill="#fff" opacity=".6"/>'; }
+      L = e.flaques; t = L === 1 ? 0.6 : (L === 3 ? 1.35 : 1);
+      for (i = 0; i < (L === 1 ? 2 : (L === 3 ? 6 : 4)); i++) {
+        x = [150, 520, 700, 880, 330, 1060][i];
+        o += '<ellipse cx="' + x + '" cy="' + (778 + i % 2 * 8) + '" rx="' + ((46 + i % 4 * 8) * t).toFixed(0) + '" ry="' + (6 * t).toFixed(1) + '" fill="#C4DBFF" opacity=".75"/><ellipse cx="' + (x - 10) + '" cy="' + (776 + i % 2 * 8) + '" rx="' + (16 * t).toFixed(0) + '" ry="1.6" fill="#fff" opacity=".6"/>';
+      }
     }
     if (e.temp <= -12) {
       for (i = 0; i < WX.length; i++) {
@@ -373,8 +454,25 @@ window.Vivant = (function () {
       }
     }
     if (e.temp <= -15) { for (x = 104; x < 700; x += 31) { L = Math.round(entre(r, 14, 30)); m += '<path d="M' + x + ' 598 L' + (x + 3) + ' ' + (598 + L) + ' L' + (x + 6) + ' 598Z" fill="#E3ECFF" opacity=".92"/>'; } }
-    if (/snowy/.test(e.meteo)) { m += '<g transform="translate(710,574)"><path d="M67 102 Q70 86 92 86 Q114 86 117 102 Z" fill="#FFFFFF"/><path d="M40 127 Q44 116 59 117 L60 122 Q47 122 45 128Z" fill="#FFFFFF"/></g>'; }
-    else if (e.temp <= 0) { m += '<g transform="translate(710,574)"><path d="M63 119 L73 106 Q75 104 78 104 H90 V119Z M94 104 H109 Q112 104 114 107 L120 119 H94Z" fill="#EAF2FF" opacity=".55"/></g>'; }
+    // Thaw: what is left of the icicles drips from the roof edge (the slush of the driveway is under the car, see maj).
+    if (e.degel) {
+      for (x = 120; x < 700; x += 62) { L = Math.round(entre(r, 7, 13)); m += '<path d="M' + x + ' 598 L' + (x + 2.5) + ' ' + (598 + L) + ' L' + (x + 5) + ' 598Z" fill="#E3ECFF" opacity=".85"/>'; }
+    }
+    // Snow on the car while it snows, thicker as the storm goes on; otherwise frosted windows at zero and below.
+    t = Math.min(e.tempete, 14) * 0.6;
+    if (/snowy/.test(e.meteo) || (e.blanc && e.tempete >= 1)) {
+      m += '<g transform="translate(710,574)"><path d="M67 102 Q70 ' + (86 - t).toFixed(0) + ' 92 ' + (86 - t).toFixed(0) + ' Q114 ' + (86 - t).toFixed(0) + ' 117 102 Z" fill="#FFFFFF"/><path d="M40 127 Q44 ' + (116 - t * 0.6).toFixed(0) + ' 59 ' + (117 - t * 0.6).toFixed(0) + ' L60 122 Q47 122 45 128Z" fill="#FFFFFF"/></g>';
+    } else if (e.temp <= 0) { m += '<g transform="translate(710,574)"><path d="M63 119 L73 106 Q75 104 78 104 H90 V119Z M94 104 H109 Q112 104 114 107 L120 119 H94Z" fill="#EAF2FF" opacity=".55"/></g>'; }
+    // Freezing rain: a shiny glaze on the car, the driveway, the lawn and the fir branches.
+    if (e.verglas) {
+      g = borne(0.3 + e.glace * 0.6, 0.3, 0.9);
+      m += '<g transform="translate(710,574)" fill="none" stroke="#E6F4FF" stroke-linecap="round" opacity="' + g.toFixed(2) + '"><path d="M68 101 H116" stroke-width="3"/><path d="M42 125 Q46 117 59 118" stroke-width="2.5"/><path d="M72 103v6M84 103v9M97 103v5M110 103v8" stroke-width="1.6"/></g>';
+      for (i = 0; i < 4; i++) {
+        x = [210, 560, 760, 1090][i];
+        o += '<ellipse cx="' + x + '" cy="' + (780 + i % 2 * 7) + '" rx="' + (70 + i * 10) + '" ry="5" fill="#E4F0FF" opacity="' + (g * 0.5).toFixed(2) + '"/><path d="M' + (x - 30) + ' ' + (778 + i % 2 * 7) + ' h34" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity="' + (g * 0.8).toFixed(2) + '"/>';
+      }
+      o += surSapins('#DFF1FF', g, true);
+    } else if (/gelee/.test(e.rosee)) { o += surSapins('#F2F7FF', 0.6, false); }
     return o + surMaison(m);
   }
   function sol(e) {
@@ -446,11 +544,55 @@ window.Vivant = (function () {
     var f = point(couches.vol, 'v-filante', 500 + Math.random() * 1100, 20 + Math.random() * 180);
     window.setTimeout(function () { if (f.parentNode) { f.parentNode.removeChild(f); } }, 1500);
   }
+  function plier(e) {
+    var s = el('sapins'), b = couches.noel.querySelector('.v-sapins-lum'), a = borne(e.rafale / 10, 2, 7) * ((e.dir > 20 && e.dir < 160) ? 1 : -1);
+    if (!s) { return; }
+    plie = true;
+    [s, b].forEach(function (x) { if (x) { x.style.setProperty('--plie', a.toFixed(1) + 'deg'); x.classList.add('v-plie'); } });
+    window.setTimeout(function () { [s, b].forEach(function (x) { if (x) { x.classList.remove('v-plie'); } }); }, 1300);
+    window.setTimeout(function () { plie = false; }, 2800);
+  }
+  // The weather vane on the roof: its arrow points where the wind comes from, seen from the front
+  // (east on the right, like the clouds), and it wobbles more and faster as the gusts grow.
+  function girouette(e) {
+    var k = [Math.round(e.dir / 10), Math.round(e.rafale / 5)].join('|'), g = couches.toit.firstChild, s;
+    if (k === cles.girouette && g) { return; }
+    cles.girouette = k;
+    if (!g) {
+      g = creer(couches.toit, 'v-girouette'); g.innerHTML = '<i class="v-mat"></i><i class="v-croix"></i><i class="v-fleche"></i>';
+      g.style.left = Math.round(ecranX(Scene.mx(120)) - 30) + 'px'; g.style.top = Math.round(ecranY(566 - 24) - 54) + 'px';
+    }
+    s = Math.sin(e.dir * Math.PI / 180); if (Math.abs(s) < 0.22) { s = s < 0 ? -0.22 : 0.22; }
+    g.style.setProperty('--s', s.toFixed(2)); g.style.setProperty('--a', borne(e.rafale / 250, 0.02, 0.3).toFixed(2));
+    g.style.setProperty('--t', borne(5 - e.rafale / 12, 0.7, 5).toFixed(1) + 's');
+  }
+  // The horizon, behind the mountains, drawn in the SVG.
+  // What is coming: a bank of clouds on the side the wind comes from, bigger as the hour gets closer (six hours and less).
+  // Barometer: when the pressure is to fall by 3 hPa and more in three hours, a heavy sky weighs on the horizon.
+  function horizon(e, jourT) {
+    var h = el('horizon'), o = '', c, k, x, neige = e.vient.type === 'neige', gauche = !(e.dir > 20 && e.dir < 160);
+    if (!h) { return; }
+    if (/^(neige|pluie)$/.test(e.vient.type) && e.vient.h <= 6) {
+      c = melange(neige ? '#39425E' : '#161C30', neige ? '#98A1B6' : '#3E465C', jourT);
+      attr('f0', 'stop-color', c); attr('f1', 'stop-color', c);
+      // The home screen hides the horizon behind the house and the squares: the bank towers from the side, well into the sky.
+      k = borne(1 - e.vient.h / 7, 0.2, 0.95); x = gauche ? -40 : 1320;
+      o += '<g opacity="' + k.toFixed(2) + '" fill="url(#front)"><ellipse cx="' + x + '" cy="600" rx="' + (420 + k * 260).toFixed(0) + '" ry="' + (230 + k * 200).toFixed(0) + '"/><ellipse cx="' + (x + (gauche ? 380 : -380)) + '" cy="640" rx="' + (300 + k * 160).toFixed(0) + '" ry="' + (110 + k * 110).toFixed(0) + '"/></g>';
+    }
+    if (e.vient.chute >= 3) {
+      c = melange('#05070F', '#3A4158', jourT); attr('l0', 'stop-color', c); attr('l1', 'stop-color', c);
+      o += '<rect x="0" y="180" width="1280" height="480" fill="url(#lourd)" opacity="' + borne((e.vient.chute - 2) / 6, 0.25, 0.8).toFixed(2) + '"/>';
+    }
+    if (h.getAttribute('data-cle') !== o) { h.setAttribute('data-cle', o); h.innerHTML = o; }
+  }
   function tic() {
     var e = vu, sec;
     if (!e.meteo && e.meteo !== '') { return; }
     sec = !/rainy|pouring|snowy|hail|lightning|fog/.test(e.meteo);
     if (/lightning/.test(e.meteo) && Math.random() < 1 / 6) { eclair(); }
+    // Gusts: now and then the firs bend with the wind, their lights with them, then straighten up.
+    // The drawing only moves during the gust, about a second: the rest of the time nothing is redrawn.
+    if (e.rafale >= 20 && !plie && !document.body.classList.contains('en-ciel') && Math.random() < borne(e.rafale / 300, 0.07, 0.3)) { plier(e); }
     // A storm on its way: when the thunderstorm risk is 40 % or more, heat lightning in the distance, without bolts.
     if (!/lightning/.test(e.meteo) && e.risque >= 40 && e.elev < 10 && Math.random() < 1 / 22) { el('v-foudre').setAttribute('d', ''); couches.eclair.className = 'v-eclair'; void couches.eclair.offsetWidth; couches.eclair.className = 'v-eclair flash loin'; }
     if (sec && e.elev > 5 && e.saison !== 'hiver' && couches.vol.childNodes.length < 2 && Math.random() < 1 / 50) { vol(e); }
@@ -462,13 +604,14 @@ window.Vivant = (function () {
   // visible wind, sprinkler, drops on the glass, weather alert banner, snow on the panels, glass tinted by the weather.
   function extras(e, couvert) {
     var r = hasard(53), i, g, t, pluie = /rainy|pouring/.test(e.meteo), sec = !/rainy|pouring|snowy|hail|lightning|fog/.test(e.meteo);
+    var vraie = e.pleut && sec && e.temp > 0 && !e.blanc, rosee = /rosee/.test(e.rosee) && !e.blanc, gelee = /gelee/.test(e.rosee), brume = /brume/.test(e.rosee), r2 = hasard(59);
     var illum = e.luneh > 0 ? 1 - Math.abs(e.lune - 0.5) * 2 : 0, b = document.body;
     var sx = ecranX(astreX(e)), sy = ecranY(252 - borne(e.elev, -4, 65) / 65 * 112);
     var aube = e.elev > -4 && e.elev < 8 && couvert < 0.6;
     var kx = [e.meteo, e.mois, aube ? Math.round(e.elev) + '/' + Math.round(e.azim / 2) : '', e.elev < -12, e.elev < -6, e.elev > -2 && e.elev < 12, e.azim < 180, Math.round(couvert * 5), Math.round(illum * 4),
-      e.humid >= 85, e.arc, Math.round(astreX(e) / 100), e.temp <= -5, Math.round(e.rafale / 10), e.dir > 20 && e.dir < 160, e.arrose, e.blanc, e.avis, e.humidex >= 30 && e.elev > 0, e.froid <= -15].join('|');
+      e.humid >= 85, e.arc, Math.round(astreX(e) / 100), e.temp <= -5, Math.round(e.rafale / 10), e.dir > 20 && e.dir < 160, e.arrose, e.blanc, e.avis, e.humidex >= 30 && e.elev > 0, e.froid <= -15, e.rosee, e.degel, e.verglas, vraie, Math.round(e.elev / 4)].join('|');
     if (kx === cles.extras) { return; }
-    cles.extras = kx; remplacer('fond'); remplacer('vapeur'); remplacer('vent'); remplacer('arrosoir'); remplacer('vitre');
+    cles.extras = kx; remplacer('fond'); remplacer('vapeur'); remplacer('vent'); remplacer('arrosoir'); remplacer('vitre'); remplacer('bas'); remplacer('glace');
     if (e.elev > -4 && e.elev < 8 && couvert < 0.6) {
       g = creer(couches.fond, 'v-aube'); g.style.left = Math.round(sx - 700) + 'px'; g.style.top = Math.round(sy - 330) + 'px'; g.style.opacity = (0.8 - couvert).toFixed(2);
     }
@@ -480,10 +623,33 @@ window.Vivant = (function () {
       g = creer(couches.fond, 'v-anneau'); g.style.left = Math.round(ecranX(LX) - 190) + 'px'; g.style.top = Math.round(ecranY(LY) - 190) + 'px';
     }
     if (e.arc) { g = creer(creer(couches.fond, 'v-arc-ciel'), 'v-arc'); g.style.left = (sx < 889 ? 500 : -140) + 'px'; }
-    if (sec && e.mois >= 6 && e.mois <= 9 && e.elev > -2 && e.elev < 12 && e.azim < 180 && e.humid >= 85) {
+    // Low mist near the ground: humid summer mornings, or whenever the air is saturated (temperature at the dew point).
+    // It has its own layer: the fog layer is emptied each time the clouds are checked.
+    if ((sec && e.mois >= 6 && e.mois <= 9 && e.elev > -2 && e.elev < 12 && e.azim < 180 && e.humid >= 85) || brume) {
       for (i = 0; i < 2; i++) {
-        g = creer(couches.brume, 'v-brume'); g.style.top = (590 + i * 70) + 'px'; g.style.color = '#F1F5FA';
-        g.style.opacity = borne((12 - e.elev) / 24, 0.15, 0.5).toFixed(2); g.style.animationDuration = (60 + i * 30) + 's';
+        g = creer(couches.bas, 'v-brume'); g.style.top = (590 + i * 70) + 'px'; g.style.color = melange('#56638A', '#F1F5FA', borne((e.elev + 6) / 21, 0, 1));
+        g.style.opacity = (brume ? 0.45 : borne((12 - e.elev) / 24, 0.15, 0.5)).toFixed(2); g.style.animationDuration = (60 + i * 30) + 's';
+      }
+    }
+    // Dew on the lawn, hoar frost: small glints in the grass.
+    if (rosee || gelee) {
+      for (i = 0; i < 18; i++) {
+        g = point(couches.glace, 'v-eclat' + (rosee ? ' v-rosee' : ''), ecranX(entre(r2, 0, 1280)), ecranY(choix(r2, [entre(r2, 704, 728), entre(r2, 772, 798), entre(r2, 772, 798)])));
+        t = entre(r2, 2.4, 5.5); g.style.animationDuration = t.toFixed(1) + 's'; g.style.animationDelay = (-entre(r2, 0, t)).toFixed(1) + 's';
+      }
+    }
+    // Freezing rain glaze: glints on the car, the firs, the driveway and the lawn.
+    if (e.verglas) {
+      [[158, 674, 1], [200, 696, 1], [173, 715, 1], [62, 640, 1], [40, 690, 1], [930, 625, 1], [950, 680, 1], [968, 650, 1], [560, 782, 0], [760, 780, 0], [1090, 786, 0], [210, 780, 0]].forEach(function (p) {
+        g = point(couches.glace, 'v-eclat' + (p[2] ? ' v-chez' : ''), ecranX(p[0]), ecranY(p[1]));
+        t = entre(r2, 1.8, 4.5); g.style.animationDuration = t.toFixed(1) + 's'; g.style.animationDelay = (-entre(r2, 0, t)).toFixed(1) + 's';
+      });
+    }
+    // Thaw: drops fall from the roof edge, under each melting icicle.
+    if (e.degel) {
+      for (i = 0; i < 10; i++) {
+        g = point(couches.glace, 'v-degel v-chez', ecranX(960 - (122.5 + i * 62)) - 2, ecranY(606));
+        t = entre(r2, 1.6, 3.4); g.style.animationDuration = t.toFixed(1) + 's'; g.style.animationDelay = (-entre(r2, 0, t)).toFixed(1) + 's';
       }
     }
     if (e.temp <= -5) { for (i = 0; i < 3; i++) { point(couches.vapeur, 'v-vapeur', ecranX(Scene.mx(655)) - 10, ecranY(566) - 8).style.animationDelay = (-i * 1.7).toFixed(1) + 's'; } }
@@ -496,8 +662,8 @@ window.Vivant = (function () {
     }
     couches.vent.style.transform = (e.dir > 20 && e.dir < 160) ? 'scaleX(-1)' : '';
     if (e.arrose && !e.blanc) { g = creer(couches.arrosoir, 'v-arrosoir'); for (i = 0; i < 12; i++) { point(g, 'v-jet', 0, 0).style.animationDelay = (-i * 0.1).toFixed(1) + 's'; } }
-    if (pluie || e.meteo === 'lightning-rainy') {
-      for (i = 0; i < (e.meteo === 'rainy' ? 10 : 16); i++) {
+    if (pluie || vraie || e.meteo === 'lightning-rainy') {
+      for (i = 0; i < (vraie ? 6 : (e.meteo === 'rainy' ? 10 : 16)); i++) {
         g = point(couches.vitre, 'v-goutte', entre(r, 110, 1740), entre(r, 20, 880));
         t = entre(r, 8, 16); g.style.width = t.toFixed(0) + 'px'; g.style.height = (t * 1.25).toFixed(0) + 'px';
         t = entre(r, 7, 15); g.style.animationDuration = t.toFixed(1) + 's'; g.style.animationDelay = (-entre(r, 0, t)).toFixed(1) + 's';
@@ -526,7 +692,8 @@ window.Vivant = (function () {
     if (document.body.getAttribute('data-avis') !== e.niveau) { document.body.setAttribute('data-avis', e.niveau); }
     k = [e.saison, e.mois, e.meteo, Math.round(e.elev), Math.round(e.azim / 2), e.noel, Math.round(e.vent / 5), Math.round(e.lune * 30), Math.round(borne(e.luneh, -1, 3) * 2), Math.round(e.aqhi), e.couverture === null ? '' : Math.round(e.couverture / 12),
       Math.round(e.neige), e.fraiche, e.mouille, e.arc, e.avis, e.arrose, e.proba >= 60, Math.round(e.humid / 5), e.temp <= -5, e.temp <= -12, e.temp <= -15, e.humidex >= 30, e.froid <= -15,
-      Math.round(e.temp / 2), e.humidex >= 35, e.froid <= -25, Math.round(e.rafale / 10), e.dir > 20 && e.dir < 160, Math.round(e.mmh), e.risque >= 40, Math.round(e.uv / 3), Math.round(Math.min(e.visi, 5)), Math.round(e.pm25 / 10)].join('|');
+      Math.round(e.temp / 2), e.humidex >= 35, e.froid <= -25, Math.round(e.rafale / 10), e.dir > 20 && e.dir < 160, Math.round(e.mmh), e.risque >= 40, Math.round(e.uv / 3), Math.round(Math.min(e.visi, 5)), Math.round(e.pm25 / 10),
+      e.sol, e.pleut, Math.round(e.sombre * 10), Math.round(e.glace * 5), Math.round(e.tempete), e.force, e.rosee, e.vient.type, Math.round(e.vient.h), Math.round(e.vient.chute), e.temp > 0.5, Math.round(e.dir / 10)].join('|');
     if (k === cle) { return; }
     cle = k; vu = e;
     scene = el('scene');
@@ -537,7 +704,9 @@ window.Vivant = (function () {
     for (i = 0; i < 4; i++) {
       gris = melange(GRIS_NUIT[i], GRIS_JOUR[i], jourT);
       if (orage) { gris = melange(gris, '#10131C', 0.38); }
-      attr('c' + i, 'stop-color', melange(c[i], gris, borne(couvert * 1.3, 0, 1)));
+      // The real light outside: a truly dark day pulls the sky towards a darker grey, whatever the weather service says.
+      if (e.sombre > 0) { gris = melange(gris, '#1A1F2E', e.sombre * 0.45); }
+      attr('c' + i, 'stop-color', melange(c[i], gris, borne(couvert * 1.3 + e.sombre * 0.5, 0, 1)));
     }
     attr('nuages', 'display', 'none'); attr('couvert', 'display', 'none');
 
@@ -547,10 +716,10 @@ window.Vivant = (function () {
     // The sun turns red behind smoke (fine particles), and grows during a heat wave.
     attr('soleil', 'fill', e.pm25 >= 35 ? '#FF8A4A' : (e.elev < 8 ? '#FFD9A0' : '#FFF3C4'));
     attr('halosoleil', 'r', e.humidex >= 35 ? 240 : 170);
-    attr('astre-jour', 'display', e.elev > -5 ? 'inline' : 'none'); attr('astre-jour', 'opacity', borne(1 - couvert * 1.15, 0, 1).toFixed(2));
+    attr('astre-jour', 'display', e.elev > -5 ? 'inline' : 'none'); attr('astre-jour', 'opacity', borne(1 - couvert * 1.15 - e.sombre, 0, 1).toFixed(2));
     s = couches.rayons.style;
     s.left = Math.round(ecranX(x) - 260) + 'px'; s.top = Math.round(ecranY(y) - 260) + 'px';
-    s.opacity = (e.elev > 8 && couvert < 0.3 && e.pm25 < 35 ? borne(0.4 + e.uv * 0.04 + (e.humidex >= 35 ? 0.2 : 0), 0.4, 0.9) : 0);
+    s.opacity = (e.elev > 8 && couvert < 0.3 && e.pm25 < 35 && e.sombre < 0.3 ? borne(0.4 + e.uv * 0.04 + (e.humidex >= 35 ? 0.2 : 0), 0.4, 0.9) : 0);
 
     // The moon, the stars and the aurora: at night only. The moon shows its phase.
     attr('astres-nuit', 'display', e.elev < -4 ? 'inline' : 'none');
@@ -586,21 +755,40 @@ window.Vivant = (function () {
       if (e.blanc) { f.push(melange(melange(['#EAF1FC', '#8CA5DA', '#B5C6EA', '#F4F7FE'][i], ['#F6E6EC', '#B0A8D8', '#D5C8E6', '#FBEFF2'][i], borne((e.elev + 8) / 8, 0, 1)), palette[i], borne((e.elev - 2) / 10, 0, 1))); }
       else { f.push(melange(melange(melange(palette[i], '#0B1540', 0.7), melange(palette[i], '#6A4A7A', 0.35), borne((e.elev + 8) / 8, 0, 1)), palette[i], borne((e.elev - 2) / 10, 0, 1))); }
       // Frost on the ground: outside winter, at zero or below, the lawn turns white.
-      if (!e.blanc && e.temp <= 0) { f[i] = melange(f[i], '#E8F0FF', 0.38); }
+      if (!e.blanc && (e.temp <= 0 || /gelee/.test(e.rosee))) { f[i] = melange(f[i], '#E8F0FF', 0.38); }
     }
     attr('n0', 'stop-color', f[0]); attr('n1', 'stop-color', f[1]); attr('sol2', 'fill', f[2]); attr('sol3', 'fill', f[3]);
     scene.classList.toggle('sol-fonce', !e.blanc);
+    // The driveway surface under the car (scene.js): slush during a thaw, a glaze after freezing rain.
+    attr('sol-entree', 'fill', e.verglas ? '#DCEBFF' : '#7C8494'); attr('sol-entree', 'opacity', e.verglas ? (0.2 + e.glace * 0.4).toFixed(2) : (e.degel ? 0.55 : 0));
+    attr('sol-traits', 'd', e.verglas ? 'M635 146 l40 -9 M680 156 l46 -10' : 'M630 142 L692 170 M686 130 L748 158'); attr('sol-traits', 'stroke', e.verglas ? '#FFFFFF' : '#59606F');
+    attr('sol-traits', 'stroke-width', e.verglas ? 2 : 6); attr('sol-traits', 'opacity', e.verglas ? 0.6 : (e.degel ? 0.45 : 0));
     s = el('saison');
-    if (s) { k = [e.blanc, e.mois, e.fraiche, e.mouille, e.temp <= -12, e.temp <= -15, e.temp <= 0, /snowy/.test(e.meteo), Math.round(e.neige)].join('|'); if (s.getAttribute('data-cle') !== k) { s.setAttribute('data-cle', k); s.innerHTML = sol(e); } s.setAttribute('opacity', (0.5 + 0.5 * jourT).toFixed(2)); }
+    if (s) {
+      k = [e.blanc, e.mois, e.fraiche, e.mouille, e.temp <= -12, e.temp <= -15, e.temp <= 0, /snowy/.test(e.meteo), Math.round(e.neige), e.flaques, e.degel, e.verglas, Math.round(e.glace * 5), Math.round(e.tempete), /gelee/.test(e.rosee),
+        Math.round(astreX(e) / 40), Math.round(Math.min(e.elev, 40) / 3), Math.round(Math.min(couvert, 0.5) * 10), Math.round(e.sombre * 5)].join('|');
+      if (s.getAttribute('data-cle') !== k) { s.setAttribute('data-cle', k); s.innerHTML = ombres(e, couvert) + sol(e); } s.setAttribute('opacity', (0.5 + 0.5 * jourT).toFixed(2));
+    }
 
-    nuages(e, couvert, jourT); tombe(e); betes(e, couvert); noel(e); extras(e, couvert);
+    nuages(e, couvert, jourT); tombe(e); betes(e, couvert); noel(e); extras(e, couvert); girouette(e); horizon(e, jourT);
     if (!horloge) { horloge = window.setInterval(tic, 1000); }
   }
 
+  // Preview (the tablet's Weather page): play the weather of a coming day in the sky for a few seconds, then come back to the real one.
+  // o: test values like those of the URL (meteo, temp, vent...); without o, the preview stops at once.
+  function apercu(o, ms) {
+    var k;
+    if (minuterieApercu) { window.clearTimeout(minuterieApercu); minuterieApercu = null; }
+    if (reel === null) { reel = essai; }
+    if (o) { essai = {}; for (k in reel) { essai[k] = reel[k]; } for (k in o) { essai[k] = o[k]; } }
+    else { essai = reel; reel = null; }
+    cle = ''; maj();
+    if (o) { minuterieApercu = window.setTimeout(function () { apercu(null); }, ms || 15000); }
+  }
   // oublier: the next maj redraws everything, even if nothing changed outside (after scene.js redid the base sky).
   // pause: the tablet's home page is hidden behind the screen saver; the scene timer stops (maj restarts it).
   function pause(oui) { if (oui && horloge) { window.clearInterval(horloge); horloge = null; } }
   // couche('tombe'): the layer of falling things, which the tablet's Lights page shows on its plan. Nothing changes on the home page.
-  return { maj: maj, moment: moment, dehors: dehors, guirlande: guirlande, pause: pause, oublier: function () { cle = ''; },
+  return { maj: maj, moment: moment, dehors: dehors, guirlande: guirlande, pause: pause, apercu: apercu, enApercu: function () { return reel !== null; }, oublier: function () { cle = ''; },
     couche: function (nom) { return couches ? couches[nom] || null : null; } };
 })();

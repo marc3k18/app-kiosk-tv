@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-25
+
+### Added
+- The weather effects of the tablet project (its version 0.79): real rain and real light at home, puddles sized by the rain fallen, a cloud bank and a chip for what is coming, light or heavy rain and snow, showers in bursts, freezing rain, dew, hoar frost and mist, a weather vane, firs that bend in the gusts, shadows, thaw, a heavy sky when the barometer falls, and snowbanks that rise during a storm. See "Finer weather effects" in docs/home-assistant.md.
+
 ## [1.3.7] - 2026-12-25
 
 ### Fixed

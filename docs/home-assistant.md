@@ -74,6 +74,23 @@ Rises while it snows at 2 °C or less, melts under rain and when it is mild. Wit
 {{ ([[n, 0] | max, 10] | min) | round(3) }}
 ```
 
+## Finer weather effects
+
+Optional. The scene computes none of these: Home Assistant prepares each value, the page only draws it. An entity you leave out turns its effect off.
+
+| Key in `entities` | State expected | Effect |
+|---|---|---|
+| `wetGround` | 0 to 3: dry, wet, puddles, large puddles | Number and size of the puddles |
+| `rainingNow` | `on` when it really rains at home, else `off` | Light rain, even before the weather service sees it |
+| `skyDarkness` | 0 to 1, from an outdoor light sensor compared with a clear day at the same sun elevation | Darker sky and clouds |
+| `precipitationStrength` | `rien`, `faible`, `moyenne`, `normale` or `forte` (none to heavy), followed by ` averses` for showers | More or fewer drops and flakes, in bursts for showers |
+| `freezingRain` | 0 to 1, grows while it rains at zero or below, melts above zero | Glaze on the car, the driveway, the lawn and the firs |
+| `dewAndMist` | Words among `rosee` (dew), `gelee` (hoar frost), `brume` (mist), or `rien` | Glints in the grass, white fir branches, low mist |
+| `stormSnow` | Centimetres fallen in the current storm | Snowbanks that rise, thicker snow on the car |
+| `comingWeather` | `type\|hours\|drop\|sentence`: `type` is `neige`, `pluie`, `fin-neige`, `fin-pluie` or `rien`; `hours` until it happens; `drop` is the pressure fall forecast over three hours, in hPa | Cloud bank on the horizon, heavy sky when the barometer falls, and the sentence as the first chip under the clock |
+
+The weather vane, the firs that bend in the gusts, the shadows and the thaw use entities the scene already has (wind direction and gusts, sun, temperature, snow on the ground).
+
 ## Weather alert banner
 
 Up to three text sensors (`alertWeather`, `alertTemperature`, `alertWind`) are joined on one scrolling line across the top. A fourth sensor, `alertLevel`, picks the colour; its state is one of `rouge` (red), `orange`, `jaune` (yellow), `gris` (grey), `bulletin` (blue) or `aucun` (none). Build them as template sensors from your weather alert integration (for example [Environment Canada](https://www.home-assistant.io/integrations/environment_canada/) or [Meteoalarm](https://www.home-assistant.io/integrations/meteoalarm/)). A sensor that is `off`, `unknown` or `unavailable` is ignored.

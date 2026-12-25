@@ -190,6 +190,8 @@ window.Scene = (function () {
       '<path class="hiver" d="M713 123 L776 151" stroke="#F4F7FE" stroke-width="5" stroke-linecap="round" opacity=".7"/><path class="hiver" d="M598 147 L661 175 L776 151" fill="none" stroke="#F4F7FE" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>';
     // The gable window's light on the asphalt (on with lueur9, see lumiere).
     o += '<g class="lueur" id="lueur9-sol"><polygon points="636,104 678,95 744,140 650,164" fill="url(#spill)" filter="url(#b8)" opacity=".8"/></g>';
+    // What covers the asphalt under the car (set by vivant.js): slush during a thaw, a glaze after freezing rain.
+    o += '<polygon id="sol-entree" points="598,147 713,123 776,151 661,175" fill="#7C8494" opacity="0"/><path id="sol-traits" d="" fill="none" stroke="#59606F" stroke-width="6" stroke-linecap="round" opacity="0"/>';
     // The cars, seen from the side, facing the driveway window: 0, 1 or 2 according to Home Assistant (Scene.autos).
     // The second one is parked right behind the first.
     o += '<g id="auto2" transform="translate(586,-6)">' + auto() + '</g><g id="auto1" transform="translate(610,8)">' + auto() + '</g>';
@@ -219,6 +221,9 @@ window.Scene = (function () {
       '<radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF6D0" stop-opacity=".55"/><stop offset=".35" stop-color="#BFD2FF" stop-opacity=".22"/><stop offset="1" stop-color="#BFD2FF" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="halojour" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF9DC" stop-opacity=".9"/><stop offset=".3" stop-color="#FFE9A8" stop-opacity=".4"/><stop offset="1" stop-color="#FFE9A8" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="lune" cx=".38" cy=".34" r=".7"><stop offset="0" stop-color="#FFFEF4"/><stop offset=".6" stop-color="#F3E9C4"/><stop offset="1" stop-color="#CFC395"/></radialGradient>' +
+      // The cloud bank of what is coming and the heavy sky of a falling barometer (vivant.js sets their colours).
+      '<radialGradient id="front" cx=".5" cy=".5" r=".5"><stop id="f0" offset=".25" stop-color="#4C546B" stop-opacity=".95"/><stop id="f1" offset="1" stop-color="#4C546B" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="lourd" x1="0" y1="0" x2="0" y2="1"><stop id="l0" offset="0" stop-color="#3A4158" stop-opacity="0"/><stop id="l1" offset="1" stop-color="#3A4158" stop-opacity=".95"/></linearGradient>' +
       '<filter id="b30" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="30"/></filter>' +
       '<filter id="b14" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="14"/></filter>' +
       '<filter id="b8" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8"/></filter>' +
@@ -232,6 +237,7 @@ window.Scene = (function () {
       '<g id="astre-jour"><circle id="halosoleil" cx="742" cy="196" r="170" fill="url(#halojour)"/><circle id="soleil" cx="742" cy="196" r="38" fill="#FFF3C4"/></g>' +
       '<g id="nuages"><ellipse cx="760" cy="238" rx="150" ry="20" fill="#C6D4F6" opacity=".22" filter="url(#b14)"/><ellipse cx="430" cy="360" rx="260" ry="22" fill="#9FB6EA" opacity=".12" filter="url(#b14)"/></g>' +
       '<g id="couvert"><ellipse cx="300" cy="250" rx="420" ry="70" fill="#C9D3EA" filter="url(#b30)"/><ellipse cx="820" cy="210" rx="460" ry="80" fill="#B9C5E0" filter="url(#b30)"/><ellipse cx="1150" cy="300" rx="320" ry="60" fill="#C9D3EA" filter="url(#b30)"/></g>' +
+      '<g id="horizon"></g>' +
       '<path id="mont1" d="M0 640 L90 580 L170 624 L270 556 L360 612 L470 566 L560 622 L690 548 L800 618 L900 574 L1010 628 L1120 560 L1210 612 L1280 580 V800 H0Z"/>' +
       '<path id="mont2" d="M0 640 C 200 590, 420 620, 640 606 S 1050 580, 1280 616 V800 H0Z"/>' +
       '<g id="foret">' + foret() + '</g>' +

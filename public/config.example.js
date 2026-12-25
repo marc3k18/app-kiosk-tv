@@ -29,6 +29,16 @@ window.KIOSK_CONFIG = {
     moonAltitude: 'sensor.moon_altitude',
     snowOnGround: 'sensor.snow_on_ground',
 
+    // Finer weather effects (see docs/home-assistant.md). Each one you leave out turns its effect off.
+    wetGround: 'sensor.wet_ground',
+    rainingNow: 'sensor.raining_now',
+    skyDarkness: 'sensor.sky_darkness',
+    precipitationStrength: 'sensor.precipitation_strength',
+    freezingRain: 'sensor.freezing_rain',
+    dewAndMist: 'sensor.dew_and_mist',
+    stormSnow: 'sensor.storm_snow',
+    comingWeather: 'input_text.coming_weather',
+
     // Weather.
     weather: 'weather.home',
     outdoorTemperature: 'sensor.home_temperature',
