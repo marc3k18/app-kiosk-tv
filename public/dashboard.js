@@ -142,9 +142,13 @@
   // The same event listed twice in a day (two holiday calendars, or "Boxing Day (Government Holiday)" and
   // "Boxing Day (Regional Holiday)") takes one line. Only for the same time and colour; the detail in brackets
   // is dropped only when it is what differs.
+  function base(t) { return t.replace(/\s*\([^)]*\)\s*$/, ''); }
+  // Some calendars only exist in English: their event names are translated from the configuration (eventNames).
+  // The detail in brackets is not part of the name. An event that is not in the list keeps its own name.
+  var eventNames = C.eventNames || {};
+  function eventName(t) { var k = base(t); return Object.prototype.hasOwnProperty.call(eventNames, k) ? eventNames[k] : t; }
   function mergeDuplicates(events) {
     var kept = [];
-    function base(t) { return t.replace(/\s*\([^)]*\)\s*$/, ''); }
     events.forEach(function (x) {
       var twin = kept.filter(function (y) { return y.sort === x.sort && y.color === x.color && base(y.summary) === base(x.summary); })[0];
       if (!twin) { kept.push(x); } else if (twin.summary !== x.summary) { twin.summary = base(x.summary); }
@@ -172,7 +176,7 @@
           var dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1);
           if (start < dayEnd && end > dayStart) {
             var whole = allDay || start < dayStart;
-            days[k].push({ sort: whole ? -1 : start.getTime(), time: whole ? '' : shortTime(start), summary: ev.summary || '', color: cal.color });
+            days[k].push({ sort: whole ? -1 : start.getTime(), time: whole ? '' : shortTime(start), summary: eventName(ev.summary || ''), color: cal.color });
           }
         }
       }
@@ -210,39 +214,38 @@
   var CAMERA_STALL = 45000, cameraWatch = [];
   // A 1920 pixel wide picture shown 470 pixels wide by the browser's compositor skips pixels: fine lines turn jagged.
   // Each new frame is drawn on a canvas of the exact size on screen instead, with smooth scaling.
-  // The video stays visible until the first frame is drawn, and for good on a browser without requestVideoFrameCallback.
-  // All cameras are drawn together, at most 15 times a second: one page update for the three instead of one each.
-  var CAMERA_DRAW_MS = 66, cameraDraws = [], cameraTimer = null;
-  function queueCameraDraw(draw) {
-    cameraDraws.push(draw);
-    if (cameraTimer) { return; }
-    cameraTimer = setTimeout(function () {
-      requestAnimationFrame(function () {
-        var list = cameraDraws; cameraDraws = []; cameraTimer = null;
-        list.forEach(function (d) { d(); });
-      });
-    }, CAMERA_DRAW_MS - 16);
+  // The video stays visible until the first frame is drawn, and for good on a browser that does not count its frames.
+  // One timer for all the cameras, 15 times a second, and only when a new frame came in. Every page update costs a style
+  // pass over the whole animated decor: a requestVideoFrameCallback per camera meant about 50 of them a second.
+  var CAMERA_DRAW_MS = 66, smoothCameras = [];
+  function frameCount(v) { return v.getVideoPlaybackQuality().totalVideoFrames; }
+  function drawCamera(c) {
+    var v = c.player.video, box = c.tile.getBoundingClientRect(), W = Math.round(box.width), H = Math.round(box.height), w = v.videoWidth, h = v.videoHeight, k;
+    if (!w || !h || !W || !H) { return; }
+    if (c.canvas.width !== W || c.canvas.height !== H) { c.canvas.width = W; c.canvas.height = H; }
+    c.ctx.imageSmoothingEnabled = true; c.ctx.imageSmoothingQuality = 'medium';
+    // Same framing as object-fit: cover.
+    k = Math.max(W / w, H / h);
+    c.ctx.drawImage(v, (w - W / k) / 2, (h - H / k) / 2, W / k, H / k, 0, 0, W, H);
+    c.tile.classList.add('smooth');
   }
-  function smoothCamera(tile, player) {
-    var v = player.video, canvas = tile.querySelector('canvas'), ctx;
+  function drawCameras() {
+    var fresh = smoothCameras.filter(function (c) {
+      var v = c && c.player.video, n;
+      if (!v || v.readyState < 2) { return false; }
+      n = frameCount(v);
+      if (n === c.frames) { return false; }
+      c.frames = n; return true;
+    });
+    if (fresh.length) { requestAnimationFrame(function () { fresh.forEach(drawCamera); }); }
+  }
+  function smoothCamera(i, tile, player) {
+    var v = player.video, canvas = tile.querySelector('canvas');
     tile.classList.remove('smooth');
-    if (!v || !v.requestVideoFrameCallback) { return; }
+    smoothCameras[i] = null;
+    if (!v || !v.getVideoPlaybackQuality) { return; }
     if (!canvas) { canvas = document.createElement('canvas'); tile.insertBefore(canvas, player.nextSibling); }
-    ctx = canvas.getContext('2d', { alpha: false });
-    function draw() {
-      if (player.parentNode !== tile) { return; }
-      var box = tile.getBoundingClientRect(), W = Math.round(box.width), H = Math.round(box.height), w = v.videoWidth, h = v.videoHeight, k;
-      if (w && h && W && H) {
-        if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
-        // Same framing as object-fit: cover.
-        k = Math.max(W / w, H / h);
-        ctx.drawImage(v, (w - W / k) / 2, (h - H / k) / 2, W / k, H / k, 0, 0, W, H);
-        tile.classList.add('smooth');
-      }
-      v.requestVideoFrameCallback(function () { queueCameraDraw(draw); });
-    }
-    v.requestVideoFrameCallback(function () { queueCameraDraw(draw); });
+    smoothCameras[i] = { tile: tile, player: player, canvas: canvas, ctx: canvas.getContext('2d', { alpha: false }), frames: 0 };
   }
   function startCamera(i) {
     var tile = el('camera-' + i), old = tile.querySelector('video-stream'), video;
@@ -256,7 +259,7 @@
     video.mode = 'mse,webrtc'; video.media = 'video'; video.background = true;
     video.src = C.go2rtc + encodeURIComponent(cameras[i].stream);
     tile.insertBefore(video, tile.firstChild);
-    smoothCamera(tile, video);
+    smoothCamera(i, tile, video);
     cameraWatch[i] = { time: -1, since: Date.now() };
     return true;
   }
@@ -269,6 +272,7 @@
       box.appendChild(tile);
     });
     function startAll() { cameras.forEach(function (c, i) { startCamera(i); }); }
+    window.setInterval(drawCameras, CAMERA_DRAW_MS);
     if (window.customElements && window.customElements.get('video-stream')) { startAll(); } else { window.addEventListener('go2rtc-ready', startAll, { once: true }); }
     window.setInterval(function () {
       cameras.forEach(function (c, i) {
@@ -331,6 +335,16 @@
   // Every chart covers the same 12 hours.
   var CHART_HOURS = 12;
   function chartStart() { return Date.now() - CHART_HOURS * 3600000; }
+  // A temperature that has not changed for 3 hours is not live anymore (sensor out of range, dead battery): a sensor that
+  // answers moves at least once an hour. Its age in minutes then, null otherwise. Test: #test=stale
+  var SENSOR_STALE_MINUTES = 180;
+  function staleAge(id) {
+    var since = id && value(id) !== null && HA.depuis ? HA.depuis(id) : null, age;
+    if (since === null) { return null; }
+    age = /test=stale/.test(window.location.hash) ? 26 * 60 : Math.round((Date.now() - since) / 60000);
+    return age > SENSOR_STALE_MINUTES ? age : null;
+  }
+  function ageText(min) { return 'il y a ' + (min < 90 ? min + ' min' : (min < 48 * 60 ? Math.round(min / 60) + ' h' : Math.round(min / 1440) + ' jours')); }
   // Slow values (temperature, humidity): every change recorded by Home Assistant.
   function loadHistory(ids) {
     ids = ids.filter(Boolean);
@@ -342,7 +356,7 @@
         // The first state may be older than the period: it starts the line. The last state still holds: the line runs until now.
         var all = ((r && r[id]) || []).filter(function (p) { return p.lu; }).map(function (p) { return { t: Math.max(from, p.lu * 1000), v: parseFloat(p.s) }; });
         var last = all[all.length - 1], points = all.filter(function (p) { return !isNaN(p.v); });
-        if (last && !isNaN(last.v)) { points.push({ t: Date.now(), v: last.v }); }
+        if (last && !isNaN(last.v) && !staleAge(id)) { points.push({ t: Date.now(), v: last.v }); }
         history[id] = points;
       });
       renderTiles();
@@ -437,13 +451,13 @@
     if (/test=stale/.test(window.location.hash)) { age = 47; }
     var stale = g !== null && age !== null && age > GLUCOSE_STALE_MINUTES;
     if (stale) { style = 'glucose stale'; trend = ''; }
-    return tileHtml(t.label, g === null ? NO_DATA : fmt(g, 1) + (trend ? ' ' + trend : ''), stale ? 'il y a ' + (age < 90 ? age + ' min' : Math.round(age / 60) + ' h') : '', style,
+    return tileHtml(t.label, g === null ? NO_DATA : fmt(g, 1) + (trend ? ' ' + trend : ''), stale ? ageText(age) : '', style,
       glucoseChart(t));
   }
   function climateTile(t) {
-    var h = number(t.humidity);
+    var h = number(t.humidity), age = staleAge(t.temperature);
     // Temperature in red, humidity in blue, each line on its own scale.
-    return tileHtml(t.label, (degrees(t.temperature, 1) || NO_DATA) + (h !== null ? ' <small>' + fmt(h, 0) + ' %</small>' : ''), '', '',
+    return tileHtml(t.label, (degrees(t.temperature, 1) || NO_DATA) + (h !== null ? ' <small>' + fmt(h, 0) + ' %</small>' : ''), age ? ageText(age) : '', age ? 'stale' : '',
       '<svg viewBox="0 0 180 30" preserveAspectRatio="none">' + sparkline(history[t.humidity], 180, 30, '#5ba8ff') + sparkline(history[t.temperature], 180, 30, '#ff5a4e') + '</svg>', null, t.fan);
   }
   // Live power draw; the line ends on the current value.
@@ -458,8 +472,8 @@
       '<svg viewBox="0 0 180 30" preserveAspectRatio="none">' + sparkline(history[t.download], 180, 30, '#40E0D0', range) + sparkline(history[t.upload], 180, 30, '#FFD700', range) + '</svg>');
   }
   function temperatureTile(t) {
-    var d = t.decimals === undefined ? 1 : t.decimals, missing = value(t.entity) === null;
-    return tileHtml(t.label, degrees(t.entity, d) || NO_DATA, missing && t.showUnavailable ? 'indisponible' : '', missing ? 'stale' : '',
+    var d = t.decimals === undefined ? 1 : t.decimals, missing = value(t.entity) === null, age = staleAge(t.entity);
+    return tileHtml(t.label, degrees(t.entity, d) || NO_DATA, age ? ageText(age) : (missing && t.showUnavailable ? 'indisponible' : ''), missing || age ? 'stale' : '',
       chartHtml(history[t.entity], t.color || '#7fd1ff', d, '°'), t.plug, t.fan);
   }
   var TILE_TYPES = { glucose: glucoseTile, climate: climateTile, power: powerTile, network: networkTile, temperature: temperatureTile };

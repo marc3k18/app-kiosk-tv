@@ -99,7 +99,7 @@ window.HA = (function () {
   // Compact subscribe_entities format: a = added, c = changed (+ adds, - removes), r = removed.
   function entites(ev) {
     var id, d, k, i;
-    if (ev.a) { for (id in ev.a) { etats[id] = { state: ev.a[id].s, attributes: ev.a[id].a || {} }; changees[id] = 1; } }
+    if (ev.a) { for (id in ev.a) { etats[id] = { state: ev.a[id].s, attributes: ev.a[id].a || {}, vu: (ev.a[id].lu || ev.a[id].lc || 0) * 1000 }; changees[id] = 1; } }
     if (ev.r) { for (i = 0; i < ev.r.length; i++) { delete etats[ev.r[i]]; changees[ev.r[i]] = 1; } }
     if (ev.c) {
       for (id in ev.c) {
@@ -107,6 +107,7 @@ window.HA = (function () {
         d = ev.c[id];
         if (!etats[id]) { etats[id] = { state: '', attributes: {} }; }
         if (d['+']) {
+          if (d['+'].lu || d['+'].lc) { etats[id].vu = (d['+'].lu || d['+'].lc) * 1000; }
           if (d['+'].s !== undefined) { etats[id].state = d['+'].s; }
           if (d['+'].a) { for (k in d['+'].a) { etats[id].attributes[k] = d['+'].a[k]; } }
         }
@@ -203,6 +204,8 @@ window.HA = (function () {
     demarrer: function (o) { opts = o || {}; if (jetonParAdresse() || codeParAdresse()) { return false; } brancher(); return true; },
     connecter: connecter,
     etat: function (id) { return etats[id] || null; },
+    // When Home Assistant last updated this entity (milliseconds), null when unknown. TV only: not in the tablet's copy yet.
+    depuis: function (id) { return (etats[id] && etats[id].vu) || null; },
     valeur: function (id) {
       var e = etats[id];
       return (!e || e.state === 'unavailable' || e.state === 'unknown' || e.state === '' || e.state === null) ? null : e.state;

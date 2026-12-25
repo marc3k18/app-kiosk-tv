@@ -238,7 +238,9 @@ export class VideoRTC extends HTMLElement {
      */
     oninit() {
         this.video = document.createElement('video');
-        this.video.controls = true;
+        // app-kiosk-tv: no controls on a TV. The browser's own controls also keep every CSS animation of the page
+        // running on the main thread, about 50 full style passes a second, even when nobody sees them.
+        this.video.controls = false;
         this.video.playsInline = true;
         this.video.preload = 'auto';
 

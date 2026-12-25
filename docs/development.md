@@ -17,7 +17,7 @@ Add these to the page address to check a state without waiting for it:
 | Address | Shows |
 |---|---|
 | `#test=offline` | Home Assistant unreachable (banner and dashed panels) |
-| `#test=stale` | A glucose reading 47 minutes old |
+| `#test=stale` | A glucose reading 47 minutes old and temperatures 26 hours old |
 | `#decor=meteo:snowy,elev:-20,mois:12,noel:on` | The scene with forced values: weather condition, sun elevation, month, Christmas lights. Other keys: `jour`, `vent`, `neige`, `luneh`, `niveau`, `avis`, and more in `vivant.js` (`lireEssai`) |
 
 Several can be combined, for example `#test=offline&decor=noel:on`.

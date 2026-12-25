@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [1.3.6] - 2026-12-25
+
+### Added
+- A temperature that has not changed for 3 hours shows its age in a dashed tile, and its chart stops at the last reading.
+- `eventNames`: names shown instead of the calendar's own, for holiday calendars that only exist in English.
+
+### Changed
+- Same camera picture, less work: the hidden video controls are off (they kept every animation of the decor on the main thread), and one 15 per second timer draws the cameras, instead of a page update for every frame of each one.
+
 ## [1.3.5] - 2026-12-21
 
 ### Changed

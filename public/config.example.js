@@ -78,6 +78,9 @@ window.KIOSK_CONFIG = {
     { entity: 'calendar.garbage', color: '#b07a4a' }
   ],
 
+  // Optional: names to show instead of the calendar's own (without the detail in brackets), for calendars that only exist in English.
+  eventNames: { 'Christmas Day': 'Noël', 'Boxing Day': 'Lendemain de Noël' },
+
   // Live cameras (go2rtc stream names). label is optional: without it, no name is written over the picture. personSensor draws an orange frame while someone is seen.
   cameras: [
     { label: 'Entrée', stream: 'driveway', personSensor: 'binary_sensor.driveway_person_occupancy' },
